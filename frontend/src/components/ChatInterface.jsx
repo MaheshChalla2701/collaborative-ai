@@ -1,28 +1,29 @@
 import { useState, useEffect, useRef } from 'react';
 import ReactMarkdown from 'react-markdown';
+import Icon from './Icon';
 import Stage1 from './Stage1';
 import Stage2 from './Stage2';
 import Stage3 from './Stage3';
 import './ChatInterface.css';
 
 const SUGGESTIONS = [
-  'Compare quantum computing approaches',
-  'Explain the trolley problem',
-  'Best practices for REST APIs',
-  'Pros and cons of microservices',
+  { icon: 'spark', label: 'Explore an idea', text: 'Compare quantum computing approaches' },
+  { icon: 'chat', label: 'See another perspective', text: 'Explain the trolley problem' },
+  { icon: 'code', label: 'Build something better', text: 'Best practices for REST APIs' },
+  { icon: 'layers', label: 'Weigh the trade-offs', text: 'Pros and cons of microservices' },
 ];
 
-export default function ChatInterface({ conversation, onSendMessage, isLoading }) {
+export default function ChatInterface({ conversation, onSendMessage, isLoading, onOpenSidebar, isSidebarOpen, modelCount = 0 }) {
   const [input, setInput] = useState('');
   const messagesEndRef = useRef(null);
   const textareaRef = useRef(null);
 
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    messagesEndRef.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   };
 
   useEffect(() => {
-    scrollToBottom();
+    if (conversation?.messages?.length) scrollToBottom();
   }, [conversation]);
 
   const handleSubmit = (e) => {
@@ -37,7 +38,7 @@ export default function ChatInterface({ conversation, onSendMessage, isLoading }
   };
 
   const handleKeyDown = (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
       handleSubmit(e);
     }
@@ -56,56 +57,26 @@ export default function ChatInterface({ conversation, onSendMessage, isLoading }
     if (!isLoading) onSendMessage(text);
   };
 
-  if (!conversation) {
-    return (
-      <div className="chat-interface">
-        <div className="messages-container">
-          <div className="empty-state">
-            <div className="empty-state-logo">🤝</div>
-            <h2>Collaborative AI</h2>
-            <p>A council of AI models that debate and synthesize the best answer — together.</p>
-            <div className="empty-suggestions">
-              {SUGGESTIONS.map(s => (
-                <button key={s} className="suggestion-chip" onClick={() => handleSuggestion(s)}>
-                  {s}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-        <div className="input-area">
-          <form className="input-form" onSubmit={handleSubmit}>
-            <textarea
-              ref={textareaRef}
-              className="message-input"
-              placeholder="Create a new conversation first..."
-              value={input}
-              onChange={handleInput}
-              onKeyDown={handleKeyDown}
-              disabled={isLoading}
-              rows={1}
-            />
-            <button type="submit" className="send-button" disabled={!input.trim() || isLoading}>Send</button>
-          </form>
-          <p className="input-hint">Enter to send · Shift+Enter for new line</p>
-        </div>
-      </div>
-    );
-  }
 
   return (
-    <div className="chat-interface">
+    <main className="chat-interface" inert={isSidebarOpen}>
+      <header className="workspace-header">
+        <div className="workspace-heading"><button className="icon-button mobile-menu" onClick={onOpenSidebar} aria-label="Open navigation" aria-expanded={isSidebarOpen} aria-controls="workspace-sidebar"><Icon name="menu" /></button><span>Workspace</span><span className="header-divider">/</span><strong>{conversation?.title || 'New conversation'}</strong></div>
+        <span className="council-status"><span className={isLoading ? 'status-dot is-working' : 'status-dot'} />{isLoading ? 'Thinking together' : `${modelCount} models in council`}</span>
+      </header>
       <div className="messages-container">
         <div className="messages-inner">
-          {conversation.messages.length === 0 ? (
+          {!conversation?.messages?.length ? (
             <div className="empty-state">
-              <div className="empty-state-logo">🏛</div>
-              <h2>Council is ready</h2>
-              <p>Ask anything — multiple AI models will answer, debate, and synthesize the best response.</p>
+              <span className="welcome-label eyebrow">Independent minds. Shared clarity.</span>
+              <div className="empty-state-logo"><Icon name="layers" size={34} /></div>
+              <h2>Good questions deserve<br /><span>more than one perspective.</span></h2>
+              <p>A council of AI models explores, reviews, and refines.<br className="desktop-break" /> You get a more considered answer.</p>
+              <div className="council-process" aria-label="How your council works"><span><b>01</b> Explore</span><i /><span><b>02</b> Review</span><i /><span><b>03</b> Synthesize</span></div>
               <div className="empty-suggestions">
                 {SUGGESTIONS.map(s => (
-                  <button key={s} className="suggestion-chip" onClick={() => handleSuggestion(s)}>
-                    {s}
+                  <button key={s.text} className="suggestion-chip" disabled={isLoading} onClick={() => handleSuggestion(s.text)}>
+                    <Icon name={s.icon} size={18} /><span><strong>{s.label}</strong><span>{s.text}</span></span><Icon name="chevron" size={14} />
                   </button>
                 ))}
               </div>
@@ -123,13 +94,13 @@ export default function ChatInterface({ conversation, onSendMessage, isLoading }
                 ) : (
                   <div className="assistant-message">
                     <div className="assistant-label">
-                      <span className="assistant-avatar">🤝</span>
+                      <span className="assistant-avatar"><Icon name="layers" size={16} /></span>
                       Collaborative AI
                     </div>
 
                     {/* Stage 1 */}
                     {msg.loading?.stage1 && (
-                      <div className="stage-loading">
+                      <div className="stage-loading" role="status">
                         <span className="stage-spinner" />
                         Collecting individual responses…
                       </div>
@@ -138,7 +109,7 @@ export default function ChatInterface({ conversation, onSendMessage, isLoading }
 
                     {/* Stage 2 */}
                     {msg.loading?.stage2 && (
-                      <div className="stage-loading">
+                      <div className="stage-loading" role="status">
                         <span className="stage-spinner" />
                         Running peer rankings…
                       </div>
@@ -153,7 +124,7 @@ export default function ChatInterface({ conversation, onSendMessage, isLoading }
 
                     {/* Stage 3 */}
                     {msg.loading?.stage3 && (
-                      <div className="stage-loading">
+                      <div className="stage-loading" role="status">
                         <span className="stage-spinner" />
                         Synthesizing final answer…
                       </div>
@@ -166,7 +137,7 @@ export default function ChatInterface({ conversation, onSendMessage, isLoading }
           )}
 
           {isLoading && (
-            <div className="stage-loading" style={{ marginTop: 8 }}>
+            <div className="stage-loading" role="status" style={{ marginTop: 8 }}>
               <span className="stage-spinner" />
               Consulting the council…
             </div>
@@ -181,19 +152,20 @@ export default function ChatInterface({ conversation, onSendMessage, isLoading }
           <textarea
             ref={textareaRef}
             className="message-input"
-            placeholder="Ask your question…"
+            placeholder="Ask your council anything..."
+            aria-label="Message your council"
             value={input}
             onChange={handleInput}
             onKeyDown={handleKeyDown}
             disabled={isLoading}
             rows={1}
           />
-          <button type="submit" className="send-button" disabled={!input.trim() || isLoading}>
-            Send ↑
+          <button type="submit" className="send-button" aria-label="Send message" disabled={!input.trim() || isLoading}>
+            <Icon name="arrow" size={19} />
           </button>
         </form>
-        <p className="input-hint">Enter to send · Shift+Enter for new line</p>
+        <p className="input-hint"><span>Different perspectives. One thoughtful answer.</span><span><kbd>Enter</kbd> to send &middot; <kbd>Shift + Enter</kbd> for a new line</span></p>
       </div>
-    </div>
+    </main>
   );
 }

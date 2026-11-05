@@ -1,13 +1,56 @@
-* {
-  box-sizing: border-box;
-}
-
 .app {
   display: flex;
-  height: 100vh;
-  width: 100vw;
+  height: 100dvh;
+  width: 100%;
   overflow: hidden;
   background: var(--bg-primary);
   color: var(--text-primary);
-  font-family: var(--font-family);
+}
+
+.app-loading {
+  min-height: 100dvh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.app-loading .brand-mark {
+  animation: enter .5s ease both;
+}
+
+.configuration-notice {
+  position: absolute;
+  inset: 70px 24px 24px 290px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  background: var(--bg-primary);
+  color: var(--text-secondary);
+  text-align: center;
+  z-index: 10;
+  padding: 24px;
+}
+
+.configuration-notice h2 {
+  color: var(--text-primary);
+}
+
+.configuration-notice button {
+  margin-top: 16px;
+  padding: 12px 20px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--accent-primary);
+  color: var(--on-accent);
+}
+
+@media (max-width: 760px) {
+  .configuration-notice {
+    left: 16px;
+    right: 16px;
+  }
 }

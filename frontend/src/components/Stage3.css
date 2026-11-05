@@ -1,8 +1,8 @@
 /* Stage 3 — Final Answer */
 
 .stage3 {
-  border-color: rgba(34,211,238,0.25) !important;
-  background: linear-gradient(180deg, rgba(34,211,238,0.04) 0%, var(--bg-secondary) 60%) !important;
+  border-color: var(--border-accent);
+  background: linear-gradient(180deg, var(--accent-glow) 0%, var(--bg-secondary) 60%);
 }
 
 .chairman-label {
@@ -18,7 +18,11 @@
 }
 
 .chairman-label::before {
-  content: '👑';
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent-primary);
   font-size: 13px;
 }
 

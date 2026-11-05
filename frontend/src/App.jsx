@@ -1,8 +1,11 @@
-import { useState, useEffect, useRef } from 'react';
+import { lazy, Suspense, useState, useEffect, useRef, useCallback } from 'react';
 import Sidebar from './components/Sidebar';
 import ChatInterface from './components/ChatInterface';
-import SettingsModal, { DEFAULT_CONFIG } from './components/SettingsModal';
+import SettingsModal from './components/SettingsModal';
+import { DEFAULT_CONFIG } from './councilConfig';
 import AuthPage from './components/AuthPage';
+import Icon from './components/Icon';
+const FigureGallery = lazy(() => import('./components/FigureGallery'));
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { api, setTokenGetter } from './api';
 import './App.css';
@@ -17,55 +20,48 @@ function AppInner() {
   const [currentConversation, setCurrentConversation] = useState(null);
   const [isLoading, setIsLoading]                     = useState(false);
   const [isSettingsOpen, setIsSettingsOpen]           = useState(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isFigureGalleryOpen, setIsFigureGalleryOpen] = useState(false);
+  const closeSidebar = useCallback(() => setIsSidebarOpen(false), []);
   const skipNextLoadRef = useRef(false);
 
-  // Derive config from settings, defaulting to verified working models and keys
-  const [appConfig, setAppConfig] = useState(DEFAULT_CONFIG);
+  const appConfig = userSettings?.council_models?.length > 0 && userSettings?.master_model
+    ? { ...DEFAULT_CONFIG, ...userSettings, keys: { ...DEFAULT_CONFIG.keys, ...userSettings.keys } }
+    : DEFAULT_CONFIG;
+
+  const loadConversations = useCallback(async () => {
+    try { setConversations(await api.listConversations()); }
+    catch (e) { console.error('Failed to load conversations:', e); }
+  }, []);
 
   // Inject token getter into api module
   useEffect(() => {
     setTokenGetter(getIdToken);
   }, [getIdToken]);
 
-  // Sync config from userSettings when they load
-  useEffect(() => {
-    if (userSettings) {
-      if (userSettings.council_models?.length > 0 && userSettings.master_model) {
-        setAppConfig({
-          ...DEFAULT_CONFIG,
-          ...userSettings,
-          keys: { ...DEFAULT_CONFIG.keys, ...(userSettings.keys || {}) }
-        });
-      } else {
-        setAppConfig(DEFAULT_CONFIG);
-      }
-    }
-  }, [userSettings]);
-
   // Load conversations for this user on mount
   useEffect(() => {
-    if (currentUser) loadConversations();
+    if (!currentUser) return;
+    let cancelled = false;
+    api.listConversations()
+      .then(items => { if (!cancelled) setConversations(items); })
+      .catch(error => console.error('Failed to load conversations:', error));
+    return () => { cancelled = true; };
   }, [currentUser]);
 
   // Load conversation details when selected
   useEffect(() => {
     if (currentConversationId) {
       if (skipNextLoadRef.current) { skipNextLoadRef.current = false; return; }
-      loadConversation(currentConversationId);
+      let cancelled = false;
+      api.getConversation(currentConversationId)
+        .then(conversation => { if (!cancelled) setCurrentConversation(conversation); })
+        .catch(error => console.error('Failed to load conversation:', error));
+      return () => { cancelled = true; };
     }
   }, [currentConversationId]);
 
   const hasValidConfig = appConfig?.council_models?.length > 0 && appConfig?.master_model;
-
-  const loadConversations = async () => {
-    try { setConversations(await api.listConversations()); }
-    catch (e) { console.error('Failed to load conversations:', e); }
-  };
-
-  const loadConversation = async (id) => {
-    try { setCurrentConversation(await api.getConversation(id)); }
-    catch (e) { console.error('Failed to load conversation:', e); }
-  };
 
   const handleNewConversation = () => {
     setCurrentConversationId(null);
@@ -86,12 +82,12 @@ function AppInner() {
   };
 
   const handleSaveSettings = async (config) => {
-    setAppConfig(config);
     try {
       await api.saveUserSettings(config);
       await refreshSettings();
     } catch (e) {
       console.error('Failed to save settings to cloud:', e);
+      throw e;
     }
   };
 
@@ -148,34 +144,42 @@ function AppInner() {
   return (
     <div className="app">
       <Sidebar
+        isOpen={isSidebarOpen}
+        onClose={closeSidebar}
+        isLoading={isLoading}
         conversations={conversations}
         currentConversationId={currentConversationId}
         onSelectConversation={handleSelectConversation}
         onNewConversation={handleNewConversation}
         onDeleteConversation={handleDeleteConversation}
         onOpenSettings={() => setIsSettingsOpen(true)}
+        onOpenFigures={() => setIsFigureGalleryOpen(true)}
         currentUser={currentUser}
         onSignOut={signOut}
       />
       <ChatInterface
+        onOpenSidebar={() => setIsSidebarOpen(true)}
+        isSidebarOpen={isSidebarOpen}
+        modelCount={appConfig.council_models.length}
         conversation={currentConversation}
         onSendMessage={handleSendMessage}
         isLoading={isLoading}
       />
       {!hasValidConfig && (
-        <div className="chat-interface-placeholder" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', color: '#a0a0b0', background: 'var(--bg-primary, #0f0f17)', zIndex: 10 }}>
+        <div className="configuration-notice">
           <h2>Configuration Required</h2>
           <p>Please open settings and configure your API keys and models.</p>
-          <button style={{ marginTop: '20px', padding: '10px 20px', background: '#22d3ee', color: '#000', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }}
+          <button
             onClick={() => setIsSettingsOpen(true)}>Open Settings</button>
         </div>
       )}
-      <SettingsModal
+      {isSettingsOpen && <SettingsModal
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
         initialConfig={appConfig}
         onSave={handleSaveSettings}
-      />
+      />}
+      <Suspense fallback={null}><FigureGallery isOpen={isFigureGalleryOpen} onClose={() => setIsFigureGalleryOpen(false)} /></Suspense>
     </div>
   );
 }
@@ -187,11 +191,9 @@ function AppRoot() {
 
   if (loading) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#0a0a14' }}>
-        <div style={{ textAlign: 'center', color: '#6b7280' }}>
-          <div style={{ fontSize: 32, marginBottom: 12 }}>🤝</div>
-          <div style={{ fontSize: 14 }}>Loading...</div>
-        </div>
+      <div className="app-loading" role="status">
+        <span className="brand-mark"><Icon name="layers" size={24} /></span>
+        <span>Opening your workspace...</span>
       </div>
     );
   }

@@ -8,7 +8,7 @@ export default function Stage3({ finalResponse }) {
 
   return (
     <div className="stage stage3">
-      <h3 className="stage-title">⭐ Stage 3: Final Council Answer</h3>
+      <h3 className="stage-title">03 &middot; Council answer</h3>
       <div className="chairman-label">Chairman · {modelName}</div>
       <div className="final-text markdown-content">
         <ReactMarkdown>{finalResponse.response}</ReactMarkdown>

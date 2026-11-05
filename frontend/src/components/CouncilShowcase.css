@@ -1,0 +1,436 @@
+/* ── Council Showcase (Hero Pipeline Card) ────────────────────────── */
+
+.council-showcase {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  background: linear-gradient(145deg, rgba(30, 36, 32, 0.95), rgba(20, 24, 21, 0.98));
+  border-radius: 14px;
+  overflow: hidden;
+  user-select: none;
+  border: 1px solid var(--border-default);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.council-showcase:hover {
+  border-color: var(--border-accent);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35), 0 0 30px var(--accent-glow);
+}
+
+/* ── Top Bar ── */
+.cs-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: rgba(18, 22, 19, 0.6);
+  backdrop-filter: blur(8px);
+}
+
+.cs-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.cs-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  opacity: 0.75;
+}
+
+.cs-dot-red { background: #ef4444; }
+.cs-dot-yellow { background: #f59e0b; }
+.cs-dot-green { background: #10b981; }
+
+.cs-label {
+  margin-left: 8px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+}
+
+/* ── Stage Tabs ── */
+.cs-tabs {
+  display: flex;
+  gap: 4px;
+  background: rgba(0, 0, 0, 0.25);
+  padding: 2px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+}
+
+.cs-tab {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.cs-tab:hover {
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.cs-tab.is-active {
+  background: var(--bg-elevated);
+  color: var(--accent-primary);
+  font-weight: 600;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+
+.cs-tab-num {
+  font-size: 9px;
+  font-weight: 700;
+  opacity: 0.7;
+}
+
+/* ── Body ── */
+.cs-body {
+  flex: 1;
+  padding: 14px 16px 12px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: csFadeIn 0.25s ease-out;
+}
+
+@keyframes csFadeIn {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.cs-header-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.cs-tag {
+  display: block;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--accent-primary);
+  margin-bottom: 3px;
+  text-transform: uppercase;
+}
+
+.cs-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  letter-spacing: -0.2px;
+}
+
+.cs-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+
+.cs-badge-active {
+  background: rgba(54, 113, 84, 0.2);
+  color: var(--accent-primary);
+  border: 1px solid rgba(168, 199, 166, 0.25);
+}
+
+.cs-pulse-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent-primary);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+  animation: csPulse 1.8s infinite;
+}
+
+@keyframes csPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.85); }
+}
+
+.cs-badge-consensus {
+  background: rgba(99, 102, 241, 0.15);
+  color: #a5b4fc;
+  border: 1px solid rgba(165, 180, 252, 0.25);
+}
+
+.cs-badge-verified {
+  background: rgba(34, 197, 94, 0.15);
+  color: #86efac;
+  border: 1px solid rgba(134, 239, 172, 0.25);
+}
+
+/* ── Stage 1: Models Grid ── */
+.cs-models-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.cs-model-card {
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  transition: all 0.2s ease;
+}
+
+.cs-model-card:hover {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: var(--border-accent);
+  transform: translateY(-1px);
+}
+
+.cs-model-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.cs-model-icon {
+  font-size: 15px;
+  flex-shrink: 0;
+}
+
+.cs-model-name {
+  display: block;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.cs-model-spec {
+  display: block;
+  font-size: 9px;
+  color: var(--text-muted);
+  line-height: 1.2;
+}
+
+.cs-model-meta {
+  margin-left: auto;
+  font-size: 8px;
+  font-weight: 600;
+  color: var(--accent-primary);
+  background: rgba(168, 199, 166, 0.12);
+  padding: 1px 5px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.cs-model-role {
+  margin: 0;
+  font-size: 10px;
+  color: var(--text-secondary);
+  line-height: 1.35;
+}
+
+/* ── Stage 2: Peer Ranking List ── */
+.cs-ranking-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.cs-rank-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 11px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  font-size: 11px;
+  transition: all 0.2s ease;
+}
+
+.cs-rank-row.is-winner {
+  background: rgba(74, 222, 128, 0.06);
+  border-color: rgba(74, 222, 128, 0.3);
+}
+
+.cs-rank-pos {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  width: 20px;
+  flex-shrink: 0;
+}
+
+.cs-rank-row.is-winner .cs-rank-pos {
+  color: var(--accent-primary);
+}
+
+.cs-rank-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.cs-rank-topline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+.cs-rank-label {
+  font-weight: 700;
+  color: var(--text-primary);
+  font-size: 11px;
+}
+
+.cs-rank-arrow {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.cs-rank-model {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.cs-rank-score {
+  margin-left: auto;
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--accent-primary);
+  background: rgba(168, 199, 166, 0.12);
+  padding: 1px 6px;
+  border-radius: 6px;
+}
+
+.cs-rank-verdict {
+  display: block;
+  font-size: 9.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cs-crown-pill {
+  font-size: 9px;
+  font-weight: 600;
+  color: #86efac;
+  background: rgba(34, 197, 94, 0.14);
+  padding: 2px 7px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+/* ── Stage 3: Synthesis Card ── */
+.cs-synthesis-card {
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 11px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cs-synthesis-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.cs-chairman-avatar {
+  font-size: 18px;
+}
+
+.cs-chairman-title {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.cs-chairman-model {
+  display: block;
+  font-size: 10px;
+  color: var(--accent-primary);
+}
+
+.cs-synthesis-quote {
+  margin: 0;
+  font-size: 11px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+  font-style: italic;
+  padding-left: 8px;
+  border-left: 2px solid var(--accent-primary);
+}
+
+.cs-synthesis-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.cs-check-pill {
+  font-size: 9px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  background: rgba(255, 255, 255, 0.04);
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+}
+
+/* ── Timeline Bar ── */
+.cs-timeline {
+  width: 100%;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.06);
+  position: relative;
+}
+
+.cs-timeline-bar {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent-secondary), var(--accent-primary));
+  transition: width 0.05s linear;
+}
+
+@media (max-width: 640px) {
+  .cs-models-grid {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .cs-tab-name {
+    display: none;
+  }
+  .cs-rank-verdict {
+    display: none;
+  }
+}

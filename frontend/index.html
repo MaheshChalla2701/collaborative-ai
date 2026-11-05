@@ -2,8 +2,17 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <link rel="icon" type="image/svg+xml" href="/council.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="A council of AI models that explores, reviews, and synthesizes thoughtful answers together." />
+    <script>
+      (() => {
+        let preference = 'system';
+        try { preference = localStorage.getItem('collaborative-ai-theme') || 'system'; } catch {}
+        document.documentElement.dataset.theme = ['light', 'dark'].includes(preference)
+          ? preference : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      })();
+    </script>
     <title>Collaborative AI</title>
   </head>
   <body>

@@ -1,0 +1,90 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { build } from 'esbuild';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+
+// Render real components with synthetic props; never connect to authentication or AI providers.
+globalThis.window = { matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {} };
+globalThis.document = { documentElement: { dataset: {} } };
+globalThis.localStorage = { getItem: () => null };
+
+const result = await build({
+  stdin: {
+    contents: `
+      import React from 'react';
+      import { renderToStaticMarkup } from 'react-dom/server';
+      import Chat from './src/components/ChatInterface.jsx';
+      import Sidebar from './src/components/Sidebar.jsx';
+      import Settings from './src/components/SettingsModal.jsx';
+      import Auth from './src/components/AuthPage.jsx';
+      import FigureGallery from './src/components/FigureGallery.jsx';
+      const views = { Chat, Sidebar, Settings, Auth, FigureGallery };
+      export const render = (name, props) => renderToStaticMarkup(React.createElement(views[name], props));
+    `,
+    resolveDir: fileURLToPath(new URL('../', import.meta.url)),
+  },
+  bundle: true, write: false, format: 'cjs', platform: 'node', jsx: 'automatic',
+  define: { 'import.meta.env': '{}' },
+  plugins: [{ name: 'omit-styles', setup(builder) { builder.onLoad({ filter: /\.css$/ }, () => ({ contents: '', loader: 'text' })); } }],
+});
+const compiled = { exports: {} };
+new Function('require', 'module', 'exports', result.outputFiles[0].text)(createRequire(import.meta.url), compiled, compiled.exports);
+const { render } = compiled.exports;
+
+test('new conversation contains four prompts and an accessible composer', () => {
+  const html = render('Chat', { conversation: null, modelCount: 3 });
+  assert.match(html, /Good questions deserve/);
+  assert.equal((html.match(/class="suggestion-chip"/g) || []).length, 4);
+  assert.match(html, /aria-label="Message your council"/);
+  assert.match(html, /aria-label="Send message" disabled/);
+});
+
+test('conversation renders all three stages, markdown, rankings and loading status', () => {
+  const html = render('Chat', {
+    isLoading: true,
+    conversation: { messages: [
+      { role: 'user', content: 'A sample question' },
+      { role: 'assistant', stage1: [{ model: 'test/model', response: '**Perspective**' }],
+        stage2: [{ model: 'test/model', parsed_ranking: ['A'] }],
+        metadata: { label_to_model: { A: 'test/model' }, aggregate_rankings: [{ model: 'test/model', average_rank: 1 }] },
+        stage3: { model: 'test/model', response: 'A considered answer' }, loading: { stage3: true } },
+    ] },
+  });
+  for (const text of ['Individual perspectives', 'Peer review', 'Council answer', '<strong>Perspective</strong>', 'avg 1.0', 'A considered answer', 'role="status"']) assert.ok(html.includes(text), text);
+});
+
+test('sidebar supports keyboard navigation, active conversation and all theme choices', () => {
+  const html = render('Sidebar', { conversations: [{ id: 'sample', title: 'Sample conversation' }], currentConversationId: 'sample', currentUser: { displayName: 'Test user' } });
+  assert.match(html, /aria-current="page"/);
+  assert.match(html, /aria-label="Delete Sample conversation"/);
+  assert.match(html, /aria-label="Sign out"/);
+  for (const theme of ['Light theme', 'Dark theme', 'System theme']) assert.ok(html.includes(theme));
+});
+
+test('settings has a named dialog, labelled secret fields and accurate storage description', () => {
+  const html = render('Settings', { isOpen: true });
+  assert.match(html, /<dialog[^>]*aria-labelledby="settings-title"/);
+  assert.match(html, /aria-label="Close settings"/);
+  assert.equal((html.match(/type="password"/g) || []).length, 4);
+  assert.match(html, /saved to your account/);
+  assert.doesNotMatch(html, /never sent to our servers/);
+});
+
+test('sign-in has labelled email and password inputs plus theme controls', () => {
+  const html = render('Auth', {});
+  assert.match(html, /Welcome back/);
+  assert.match(html, /for="auth-field-1"/);
+  assert.match(html, /id="auth-field-1"/);
+  assert.match(html, /aria-label="Show password"/);
+  assert.match(html, /autocomplete="current-password"/i);
+  assert.match(html, /aria-label="Appearance"/);
+});
+
+test('figure library exposes all thirty-three Hairline figures', () => {
+  const html = render('FigureGallery', { isOpen: true });
+  assert.equal((html.match(/class="figure-card"/g) || []).length, 33);
+  assert.match(html, /Interactive library/);
+  assert.match(html, /Riffle/);
+  assert.match(html, /Stack/);
+});

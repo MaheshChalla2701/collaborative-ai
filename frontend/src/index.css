@@ -1,54 +1,217 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
-
 :root {
-  --bg-primary: #080c12;
-  --bg-secondary: #0e1420;
-  --bg-tertiary: #141b28;
-  --bg-elevated: #1a2236;
-
-  --text-primary: #f0f4ff;
-  --text-secondary: #a0aec0;
-  --text-muted: #5a6a85;
-
-  --accent-primary: #22d3ee;
-  --accent-secondary: #06b6d4;
-  --accent-glow: rgba(34, 211, 238, 0.15);
-
-  --success: #4ade80;
-  --success-glow: rgba(74, 222, 128, 0.15);
-
-  --warning: #fbbf24;
-  --error: #f87171;
-
-  --border-default: rgba(255, 255, 255, 0.07);
-  --border-subtle: rgba(255, 255, 255, 0.04);
-  --border-accent: rgba(34, 211, 238, 0.3);
-  --border-muted: rgba(255, 255, 255, 0.1);
-
-  --gradient-primary: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  --gradient-accent: linear-gradient(135deg, #22d3ee 0%, #06b6d4 100%);
-  --gradient-success: linear-gradient(135deg, #4ade80 0%, #16a34a 100%);
-
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  color-scheme: light;
+  --bg-primary: #fafaf8;
+  --bg-secondary: #ffffff;
+  --bg-tertiary: #f1f2ee;
+  --bg-elevated: #e9ece6;
+  --sidebar-bg: #f3f4f0;
+  --text-primary: #242b27;
+  --text-secondary: #58615b;
+  --text-muted: #6b756d;
+  --accent-primary: #367154;
+  --accent-secondary: #295940;
+  --accent-glow: #e8f0e9;
+  --on-accent: #ffffff;
+  --success: #367154;
+  --success-glow: #e8f0e9;
+  --warning: #8b611d;
+  --error: #b23f3f;
+  --error-bg: #faeded;
+  --border-default: #dfe3dc;
+  --border-subtle: #eaede7;
+  --border-accent: #9ab7a3;
+  --border-muted: #cbd2c8;
+  --overlay: #17241b66;
+  --shadow: 0 16px 60px #2230250d;
+  --font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--font-family);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
 }
 
-/* Custom Scrollbar */
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.15); }
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg-primary: #171b19;
+  --bg-secondary: #1e2420;
+  --bg-tertiary: #252d27;
+  --bg-elevated: #303a32;
+  --sidebar-bg: #141815;
+  --text-primary: #e9eee7;
+  --text-secondary: #b2beb3;
+  --text-muted: #95a296;
+  --accent-primary: #a8c7a6;
+  --accent-secondary: #c3dcbf;
+  --accent-glow: #2b392e;
+  --on-accent: #1a2a1e;
+  --success: #a8c7a6;
+  --success-glow: #2b392e;
+  --warning: #e3be7d;
+  --error: #f0a0a0;
+  --error-bg: #382626;
+  --border-default: #333d35;
+  --border-subtle: #29322b;
+  --border-accent: #5b775e;
+  --border-muted: #48554a;
+  --overlay: #050a07aa;
+  --shadow: 0 16px 60px #00000030;
+}
 
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-muted) transparent;
+}
 
 body {
   margin: 0;
-  padding: 0;
-  background-color: var(--bg-primary);
+  background: var(--bg-primary);
   color: var(--text-primary);
   -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+}
+
+button, input, textarea, select {
+  font: inherit;
+}
+
+button, a, input, textarea {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms ease;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: .45;
+}
+
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 3px;
+}
+
+input, textarea {
+  accent-color: var(--accent-primary);
+}
+
+input::placeholder, textarea::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+a {
+  color: var(--accent-primary);
+}
+
+svg {
+  flex-shrink: 0;
+  vertical-align: middle;
 }
 
 code, pre {
-  font-family: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
+  font-family: 'Cascadia Code', Consolas, monospace;
+}
+
+::selection {
+  background: var(--accent-glow);
+  color: var(--accent-primary);
+}
+
+.eyebrow {
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .15em;
+  text-transform: uppercase;
+}
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.icon-button:hover {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}
+
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border-accent);
+  border-radius: 11px;
+  color: var(--accent-primary);
+  background: var(--accent-glow);
+}
+
+.theme-control {
+  display: flex;
+  padding: 3px;
+  gap: 3px;
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+  background: var(--bg-tertiary);
+}
+
+.theme-control button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid transparent;
+  padding: 7px 9px;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.theme-control button[aria-pressed='true'] {
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border-color: var(--border-default);
+  box-shadow: 0 1px 3px #00000006;
+}
+
+.theme-control button:hover {
+  color: var(--text-primary);
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

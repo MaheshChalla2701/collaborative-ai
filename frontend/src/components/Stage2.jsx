@@ -19,7 +19,7 @@ export default function Stage2({ rankings, labelToModel, aggregateRankings }) {
 
   return (
     <div className="stage stage2">
-      <h3 className="stage-title">Stage 2: Peer Rankings</h3>
+      <h3 className="stage-title">02 &middot; Peer review</h3>
 
       {/* Judge tabs */}
       <div className="s2-tabs">
@@ -27,6 +27,7 @@ export default function Stage2({ rankings, labelToModel, aggregateRankings }) {
           <button
             key={i}
             className={`s2-tab ${activeTab === i ? 'active' : ''}`}
+            aria-pressed={activeTab === i}
             onClick={() => setActiveTab(i)}
             title={r.model}
           >

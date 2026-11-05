@@ -1,124 +1,86 @@
-# 🤝 Collaborative AI — LLM Council
+# Collaborative AI
 
-> **A multi-model AI deliberation system** — ask a question, let multiple LLMs debate, rank each other's work, and deliver a unified final answer.
+> A multi-model AI council that explores a question from several perspectives, reviews the responses, and synthesizes one considered answer.
 
-Built entirely by **Mahesh Challa** as a personal project to explore how multiple large language models can collaboratively reason, critique, and synthesize better answers than any single model alone.
+Collaborative AI is a full-stack FastAPI and React application built by [Mahesh Challa](https://github.com/MaheshChalla2701). It combines independent model responses, anonymous peer ranking, and a chairman model into one streaming conversation experience.
 
----
+## What the app includes
 
-## 💡 What is This?
+- **Three-stage council pipeline** — individual answers, anonymous peer review, and final synthesis.
+- **Multiple providers** — configure Groq, Google Gemini, Cerebras, and OpenRouter from the settings panel. The backend also contains a Hugging Face provider adapter.
+- **Firebase authentication** — Google sign-in, email/password sign-in, account creation, and password reset.
+- **Cloud conversations and settings** — Firestore-backed conversation history, per-user provider keys, model selection, and persistent memory.
+- **Streaming responses** — Stage 1, Stage 2, and Stage 3 appear as the council works.
+- **Minimal responsive UI** — a quiet workspace layout with mobile navigation, accessible controls, subtle transitions, and reduced-motion support.
+- **Light, dark, and system themes** — the preference is saved locally and shared across the sign-in, workspace, settings, and figure library screens.
 
-Instead of relying on a single AI model, **Collaborative AI** routes your query to a **council of LLMs**. The models independently answer your question, anonymously critique each other's responses, and finally a designated **Chairman LLM** synthesizes everything into one polished final answer.
+## How a question moves through the council
 
-It's like having a board of AI experts deliberate before giving you a response.
-
----
-
-## ✨ Features
-
-- **Multi-Provider Support**: Route queries natively to models across **Groq, Google Gemini, Hugging Face, Cerebras, and OpenRouter**.
-- **Firebase Authentication**: Secure user login via Google Sign-In.
-- **Cloud Storage (Firestore)**: Conversations, user settings, and persistent memory are securely stored in Firebase.
-- **Dynamic User Settings**: Configure your API keys and select your own council models directly from the UI.
-- **Persistent User Memory**: The system automatically extracts and remembers long-term facts about you across conversations.
-- **Anonymized Peer Review**: Models receive each other's responses labeled as "Response A/B/C/..." to prevent identity-based bias in rankings.
-- **Graceful Degradation**: If one model fails, the council continues with the remaining successful responses.
-
----
-
-## 🔄 How It Works — 3-Stage Pipeline
-
-### Stage 1 — Individual Opinions
-Each council model independently answers the user's query in parallel. All responses are shown in a tab view for side-by-side inspection.
-
-### Stage 2 — Anonymous Peer Review
-Each model receives all other models' responses, **anonymized** to prevent identity bias. Each model ranks the responses by accuracy and insight.
-
-### Stage 3 — Chairman Synthesis
-The **Chairman LLM** takes all Stage 1 responses and Stage 2 rankings, then synthesizes a final, consolidated answer presented to the user.
-
----
-
-## 🧱 Architecture
-
-```
-User Query
+```text
+User question
     ↓
-Stage 1: Parallel queries to multiple providers → [individual responses]
+Stage 1: parallel responses from the selected council models
     ↓
-Stage 2: Anonymize → Parallel ranking queries → [evaluations + parsed rankings]
+Stage 2: anonymized peer rankings and aggregate leaderboard
     ↓
-Aggregate Rankings Calculation → [sorted by average position]
+Stage 3: master model synthesizes the final answer
     ↓
-Stage 3: Chairman synthesizes with full context (including Persistent Memory)
-    ↓
-Return: { stage1, stage2, stage3, metadata }
-    ↓
-Frontend: Tab view + ranking UI + validation
+Streaming frontend: tabs, rankings, loading states, and final response
 ```
 
-### Backend (`backend/`)
+## Project structure
 
-| File | Purpose |
-|------|---------|
-| `main.py` | FastAPI app, CORS, REST endpoints, SSE streaming |
-| `council.py` | Core 3-stage deliberation logic |
-| `providers.py` | Multi-provider HTTP client (Groq, Gemini, HF, Cerebras, OpenRouter) |
-| `firestore_storage.py` | Conversation persistence using Firebase Firestore |
-| `firestore_memory.py` | Extracts and manages persistent user memory facts |
-| `user_settings.py` | Manages per-user API keys and model configurations |
-| `firebase_admin_init.py` | Initializes Firebase Admin SDK |
+```text
+collaborative-ai/
+├── backend/
+│   ├── main.py                 FastAPI routes and SSE streaming
+│   ├── council.py              Three-stage deliberation logic
+│   ├── providers.py            Provider adapters
+│   ├── firestore_storage.py    Conversation persistence
+│   ├── firestore_memory.py     Persistent memory extraction
+│   └── user_settings.py        Per-user settings and API keys
+├── frontend/
+│   ├── src/
+│   │   ├── App.jsx             Auth routing and workspace state
+│   │   ├── api.js              Authenticated backend client
+│   │   ├── councilConfig.js     Providers and available council models
+│   │   ├── theme.js             Light/dark/system theme state
+│   │   └── components/
+│   │       ├── AuthPage.jsx     Sign-in, sign-up, and reset flows
+│   │       ├── ChatInterface.jsx Workspace and streaming chat
+│   │       ├── SettingsModal.jsx Provider and model configuration
+│   │       ├── FigureGallery.jsx All 33 interactive Hairline figures
+│   │       ├── Sidebar.jsx       Conversations, settings, and appearance
+│   │       └── Stage1–Stage3.jsx Council result panels
+│   ├── tests/                   Theme and component render tests
+│   └── package.json
+├── start.sh
+└── pyproject.toml
+```
 
-### Frontend (`frontend/src/`)
-
-| File | Purpose |
-|------|---------|
-| `App.jsx` | Routing and auth state management |
-| `firebase.js` | Firebase SDK initialization for the client |
-| `components/ChatInterface.jsx` | Main conversation UI and streaming handler |
-| `components/SettingsModal.jsx` | UI to configure API keys and council models |
-| `components/AuthPage.jsx` | Google Sign-In interface |
-| `contexts/` | React Contexts for global state (e.g., Auth) |
-
----
-
-## 🛠️ Setup
-
-### Prerequisites
+## Requirements
 
 - Python 3.10+
 - Node.js 18+
-- [uv](https://docs.astral.sh/uv/) (Python package manager)
-- A Firebase project (for Auth & Firestore)
-- API Keys for your preferred providers (Groq, Gemini, OpenRouter, etc.)
+- [uv](https://docs.astral.sh/uv/)
+- A Firebase project with Authentication and Firestore enabled
+- API keys for the providers you want to use
 
----
+## Setup
 
-### 1. Clone the Repository
+Clone the repository and install both sets of dependencies:
 
 ```bash
 git clone https://github.com/MaheshChalla2701/collaborative-ai.git
 cd collaborative-ai
-```
-
-### 2. Install Dependencies
-
-**Backend:**
-```bash
 uv sync
-```
-
-**Frontend:**
-```bash
 cd frontend
 npm install
 cd ..
 ```
 
-### 3. Configure Firebase (Frontend & Backend)
+Create `frontend/.env.local` from [`frontend/.env.example`](frontend/.env.example):
 
-**Frontend:**
-Create a `frontend/.env.local` file with your Firebase project configuration:
 ```env
 VITE_FIREBASE_API_KEY="..."
 VITE_FIREBASE_AUTH_DOMAIN="..."
@@ -126,70 +88,77 @@ VITE_FIREBASE_PROJECT_ID="..."
 VITE_FIREBASE_STORAGE_BUCKET="..."
 VITE_FIREBASE_MESSAGING_SENDER_ID="..."
 VITE_FIREBASE_APP_ID="..."
+VITE_API_URL="http://localhost:8001"
 ```
 
-**Backend:**
-Create a `.env` file in the project root containing your Firebase Admin credentials (Service Account):
+Create a root `.env` for Firebase Admin:
+
 ```env
 FIREBASE_PROJECT_ID="..."
 FIREBASE_PRIVATE_KEY="..."
 FIREBASE_CLIENT_EMAIL="..."
 ```
 
-### 4. Configure API Keys & Models (Via UI)
+Provider keys are normally entered in **Council settings** after sign-in. Optional `VITE_DEFAULT_*_KEY` values are available in the example file when a local development setup needs pre-populated fields.
 
-Unlike older versions, you do **not** need to hardcode API keys or model lists in configuration files. 
-Once you start the app and log in, click the **Settings** icon to enter your API keys and build your custom council of LLMs!
+## Run locally
 
----
+The combined script starts both services:
 
-## ▶️ Running the App
-
-**Option 1 — Start script (easiest):**
 ```bash
 ./start.sh
 ```
 
-**Option 2 — Manual:**
+Or run them separately:
 
-Terminal 1 (Backend):
 ```bash
+# Terminal 1
 uv run python -m backend.main
-```
 
-Terminal 2 (Frontend):
-```bash
+# Terminal 2
 cd frontend
 npm run dev
 ```
 
-Then open **http://localhost:5173** in your browser.
+Open [http://localhost:5173](http://localhost:5173). The backend listens on port `8001` by default.
 
-> **Ports:** Backend runs on `8001`, Frontend on `5173` (Vite default).
+After signing in:
 
----
+1. Open **Council settings**.
+2. Add provider keys.
+3. Select the models for the council.
+4. Choose a master model.
+5. Start a new conversation and ask a question.
 
-## 🧰 Tech Stack
+The **Figure library** is available from the sidebar, and from **Explore all 33 interactive figures** on the sign-in screen.
 
-| Layer | Technology |
-|-------|-----------|
-| **Backend** | FastAPI (Python 3.10+), async `httpx`, Pydantic v2 |
-| **Frontend** | React + Vite, Firebase Auth |
-| **Database** | Firebase Firestore (Conversations, Memory, Settings) |
-| **AI Gateway** | Native integration with Groq, Gemini, HF, Cerebras, OpenRouter |
-| **Package Mgmt** | `uv` (Python), `npm` (JavaScript) |
+## Frontend checks
 
----
+```bash
+cd frontend
+npm run test       # Theme and component render tests
+npm run build      # Production Vite build
+npm run lint       # ESLint
+```
 
-## 👤 Author
+The test suite covers theme persistence, system-theme changes, accessible auth controls, chat stages, settings fields, sidebar actions, and all 33 figure cards.
 
-**Mahesh Challa**
-- GitHub: [@MaheshChalla2701](https://github.com/MaheshChalla2701)
+## Tech stack
 
-Built from scratch as a personal exploration into multi-agent AI collaboration and anonymous peer review between language models.
+| Area | Technology |
+| --- | --- |
+| Frontend | React 19, Vite, CSS custom properties |
+| Authentication | Firebase Auth |
+| Storage | Firebase Firestore |
+| Backend | FastAPI, Python, Pydantic, async HTTPX |
+| Model providers | Groq, Gemini, Cerebras, OpenRouter, Hugging Face adapter |
+| Interactive figures | `@lucasmarkes/hairline` |
+| Package management | npm and uv |
 
----
+## Author
 
-## 📄 License
+**Mahesh Challa** — [GitHub](https://github.com/MaheshChalla2701)
 
-This project is open source. Feel free to fork, explore, or extend it however you like.
+## License
+
+This project is open source. See the repository for license details.

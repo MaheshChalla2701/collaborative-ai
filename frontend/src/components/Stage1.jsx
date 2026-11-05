@@ -11,13 +11,14 @@ export default function Stage1({ responses }) {
 
   return (
     <div className="stage stage1">
-      <h3 className="stage-title">💬 Stage 1: Individual Responses</h3>
+      <h3 className="stage-title">01 &middot; Individual perspectives</h3>
 
       <div className="tabs">
         {responses.map((resp, index) => (
           <button
             key={index}
             className={`tab ${activeTab === index ? 'active' : ''}`}
+            aria-pressed={activeTab === index}
             onClick={() => setActiveTab(index)}
           >
             {resp.model.split('/').pop()}

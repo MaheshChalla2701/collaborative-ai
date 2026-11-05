@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
@@ -7,6 +7,10 @@ import {
   updateProfile,
 } from 'firebase/auth';
 import { auth, firebaseConfigured, googleProvider } from '../firebase';
+import ThemeControl from './ThemeControl';
+import Icon from './Icon';
+import CouncilShowcase from './CouncilShowcase';
+const FigureGallery = lazy(() => import('./FigureGallery'));
 import './AuthPage.css';
 
 // Google SVG icon
@@ -29,6 +33,7 @@ export default function AuthPage() {
   const [info, setInfo] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPass, setShowPass] = useState(false);
+  const [isFigureGalleryOpen, setIsFigureGalleryOpen] = useState(false);
 
   const reset = () => { setError(''); setInfo(''); };
 
@@ -89,13 +94,34 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="auth-page">
-      <div className="auth-bg" />
+    <main className="auth-page">
+      <header className="auth-topbar"><div className="auth-wordmark"><span className="brand-mark"><Icon name="layers" size={20} /></span><span>Collaborative AI</span><small>COUNCIL / 01</small></div><div className="auth-nav-note"><i /> A workspace for better questions</div><ThemeControl /></header>
+      <div className="auth-shell">
+        <section className="auth-hero" aria-label="About Collaborative AI">
+          <div className="auth-hero-kicker"><span className="eyebrow">A multi-model workspace</span><span className="hero-index">01 — 03</span></div>
+          <h2>Better answers<br /><em>start together.</em></h2>
+          <p>Bring one question to a room of different minds.<br />Compare, challenge, and leave with a clearer point of view.</p>
+          <div className="auth-showcase-container">
+            <CouncilShowcase />
+          </div>
+          <div className="auth-hero-bottom">
+            <div className="hero-stats">
+              <span><b>03</b> stages</span>
+              <span className="hero-bullet">·</span>
+              <span><b>∞</b> questions</span>
+              <span className="hero-bullet">·</span>
+              <span><b>01</b> clear answer</span>
+            </div>
+            <button className="auth-library-link" type="button" onClick={() => setIsFigureGalleryOpen(true)}>
+              <Icon name="spark" size={13} /> Visual library (33 figures) <Icon name="arrow" size={13} />
+            </button>
+          </div>
+        </section>
       <div className="auth-card">
 
         {/* Logo */}
         <div className="auth-logo">
-          <span className="auth-logo-icon">🤝</span>
+          <span className="brand-mark"><Icon name="layers" size={20} /></span>
           <div>
             <div className="auth-logo-name">Collaborative AI</div>
             <div className="auth-logo-sub">Council of Minds</div>
@@ -110,6 +136,7 @@ export default function AuthPage() {
         )}
 
         {/* Mode heading */}
+        <div className="auth-card-topline"><span className="auth-card-kicker">YOUR COUNCIL AWAITS</span><span className="auth-card-dot"><i /> Ready when you are</span></div>
         <h1 className="auth-title">
           {mode === 'login'    ? 'Welcome back'      : ''}
           {mode === 'register' ? 'Create account'    : ''}
@@ -133,22 +160,22 @@ export default function AuthPage() {
         )}
 
         {/* Error / Info */}
-        {error && <div className="auth-error">{error}</div>}
-        {info  && <div className="auth-info">{info}</div>}
+        {error && <div className="auth-error" role="alert">{error}</div>}
+        {info  && <div className="auth-info" role="status">{info}</div>}
 
         {/* ── Login form ── */}
         {mode === 'login' && (
           <form onSubmit={handleLogin} className="auth-form">
-            <label className="auth-label">Email</label>
-            <input className="auth-input" type="email" value={email}
+            <label className="auth-label" htmlFor="auth-field-1">Email</label>
+            <input id="auth-field-1" className="auth-input" type="email" autoComplete="email" value={email}
               onChange={e => setEmail(e.target.value)} placeholder="you@example.com" required />
 
-            <label className="auth-label">Password</label>
+            <label className="auth-label" htmlFor="auth-field-2">Password</label>
             <div className="auth-pass-wrap">
-              <input className="auth-input" type={showPass ? 'text' : 'password'}
+              <input id="auth-field-2" className="auth-input" type={showPass ? 'text' : 'password'} autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
                 value={password} onChange={e => setPassword(e.target.value)}
                 placeholder="••••••••" required />
-              <button type="button" className="auth-eye" onClick={() => setShowPass(p => !p)}>
+              <button type="button" className="auth-eye" aria-label={showPass ? "Hide password" : "Show password"} aria-pressed={showPass} onClick={() => setShowPass(p => !p)}>
                 {showPass
                   ? <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
                   : <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -170,20 +197,20 @@ export default function AuthPage() {
         {/* ── Register form ── */}
         {mode === 'register' && (
           <form onSubmit={handleRegister} className="auth-form">
-            <label className="auth-label">Full name</label>
-            <input className="auth-input" type="text" value={name}
+            <label className="auth-label" htmlFor="auth-field-3">Full name</label>
+            <input id="auth-field-3" className="auth-input" type="text" autoComplete="name" value={name}
               onChange={e => setName(e.target.value)} placeholder="Your name" />
 
-            <label className="auth-label">Email</label>
-            <input className="auth-input" type="email" value={email}
+            <label className="auth-label" htmlFor="auth-field-4">Email</label>
+            <input id="auth-field-4" className="auth-input" type="email" autoComplete="email" value={email}
               onChange={e => setEmail(e.target.value)} placeholder="you@example.com" required />
 
-            <label className="auth-label">Password</label>
+            <label className="auth-label" htmlFor="auth-field-5">Password</label>
             <div className="auth-pass-wrap">
-              <input className="auth-input" type={showPass ? 'text' : 'password'}
+              <input id="auth-field-5" className="auth-input" type={showPass ? 'text' : 'password'} autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
                 value={password} onChange={e => setPassword(e.target.value)}
                 placeholder="Min 6 characters" required />
-              <button type="button" className="auth-eye" onClick={() => setShowPass(p => !p)}>
+              <button type="button" className="auth-eye" aria-label={showPass ? "Hide password" : "Show password"} aria-pressed={showPass} onClick={() => setShowPass(p => !p)}>
                 {showPass
                   ? <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
                   : <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -191,8 +218,8 @@ export default function AuthPage() {
               </button>
             </div>
 
-            <label className="auth-label">Confirm password</label>
-            <input className="auth-input" type="password" value={confirm}
+            <label className="auth-label" htmlFor="auth-field-6">Confirm password</label>
+            <input id="auth-field-6" className="auth-input" type="password" autoComplete="new-password" value={confirm}
               onChange={e => setConfirm(e.target.value)} placeholder="••••••••" required />
 
             <button type="submit" className="auth-submit" disabled={!firebaseConfigured || loading}>
@@ -204,8 +231,8 @@ export default function AuthPage() {
         {/* ── Forgot Password form ── */}
         {mode === 'forgot' && (
           <form onSubmit={handleForgot} className="auth-form">
-            <label className="auth-label">Email address</label>
-            <input className="auth-input" type="email" value={email}
+            <label className="auth-label" htmlFor="auth-field-7">Email address</label>
+            <input id="auth-field-7" className="auth-input" type="email" autoComplete="email" value={email}
               onChange={e => setEmail(e.target.value)} placeholder="you@example.com" required />
 
             <button type="submit" className="auth-submit" disabled={!firebaseConfigured || loading}>
@@ -230,7 +257,10 @@ export default function AuthPage() {
           </p>
         )}
       </div>
-    </div>
+      </div>
+      <footer className="auth-footer">Independent minds. Better conversations.</footer>
+      <Suspense fallback={null}><FigureGallery isOpen={isFigureGalleryOpen} onClose={() => setIsFigureGalleryOpen(false)} /></Suspense>
+    </main>
   );
 }
 
