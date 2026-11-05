@@ -10,10 +10,15 @@ import json
 import asyncio
 import os
 
-from .firebase_admin_init import verify_token
-from . import firestore_storage as storage
+from .firebase_admin_init import verify_token, LOCAL_DEV
 from . import firestore_memory as mem
 from . import user_settings as usettings
+
+if LOCAL_DEV:
+    from . import local_store as storage
+    from . import local_store as usettings  # local_store also exposes settings fns
+else:
+    from . import firestore_storage as storage
 from .council import (
     run_full_council,
     generate_conversation_title,

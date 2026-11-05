@@ -3,10 +3,14 @@
 Reads credentials from environment variables — works both locally (.env)
 and on Render (env vars set in dashboard).
 
-Env vars needed:
+Env vars needed (production):
   FIREBASE_PROJECT_ID
   FIREBASE_PRIVATE_KEY
   FIREBASE_CLIENT_EMAIL
+
+If these are absent the module runs in LOCAL_DEV mode: auth is skipped and
+a simple file-based Firestore mock is used so the app works without a
+Firebase project.
 """
 
 import os
@@ -19,10 +23,20 @@ load_dotenv()
 _app = None
 _db = None
 
+# ── Detect local-dev mode (no Firebase credentials present) ───────────────────
+LOCAL_DEV = not (
+    os.environ.get("FIREBASE_PROJECT_ID") and
+    os.environ.get("FIREBASE_PRIVATE_KEY") and
+    os.environ.get("FIREBASE_CLIENT_EMAIL")
+)
+
+if LOCAL_DEV:
+    print("[Firebase] LOCAL_DEV mode — Firebase auth disabled, using in-memory store.")
+
 
 def _init():
     global _app, _db
-    if _app is not None:
+    if LOCAL_DEV or _app is not None:
         return
 
     private_key = os.environ["FIREBASE_PRIVATE_KEY"].replace("\\n", "\n")
@@ -49,11 +63,20 @@ def get_db():
     return _db
 
 
+# ── LOCAL_DEV token: accept any non-empty string as uid ───────────────────────
+_LOCAL_DEV_UID = "local-dev-user"
+
 def verify_token(token: str) -> str:
     """
     Verify a Firebase ID token and return the user's uid.
+    In LOCAL_DEV mode any non-empty token is accepted and returns a fixed uid.
     Raises ValueError if the token is invalid or expired.
     """
+    if LOCAL_DEV:
+        if token:
+            return _LOCAL_DEV_UID
+        raise ValueError("Empty token")
+
     _init()
     try:
         decoded = firebase_auth.verify_id_token(token)

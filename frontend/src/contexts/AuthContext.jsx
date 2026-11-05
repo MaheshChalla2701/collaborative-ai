@@ -3,14 +3,14 @@ import {
   onAuthStateChanged,
   signOut as firebaseSignOut,
 } from 'firebase/auth';
-import { auth } from '../firebase';
+import { auth, firebaseConfigured } from '../firebase';
 import { api } from '../api';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(firebaseConfigured);
   const [userSettings, setUserSettings] = useState(null);
 
   // Load user settings from backend (Firestore) when user logs in
@@ -30,12 +30,31 @@ export function AuthProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      setCurrentUser(user);
-      await loadUserSettings(user);
+    if (!firebaseConfigured) {
+      return undefined;
+    }
+
+    let unsubscribe = () => {};
+    try {
+      unsubscribe = onAuthStateChanged(
+        auth,
+        (user) => {
+          setCurrentUser(user);
+          void loadUserSettings(user).finally(() => setLoading(false));
+        },
+        (error) => {
+          console.error('Firebase auth initialization failed:', error);
+          setCurrentUser(null);
+          setLoading(false);
+        }
+      );
+    } catch (error) {
+      console.error('Firebase auth initialization failed:', error);
+      setCurrentUser(null);
       setLoading(false);
-    });
-    return unsubscribe;
+    }
+
+    return () => unsubscribe();
   }, [loadUserSettings]);
 
   const getIdToken = useCallback(async () => {

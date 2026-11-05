@@ -32,11 +32,12 @@ async def query_openai_compatible(
                 'reasoning_details': message.get('reasoning_details')
             }
     except httpx.HTTPStatusError as e:
-        error_text = e.response.text
-        print(f"Error querying {url} for model {model}: HTTP {e.response.status_code} - {error_text}")
+        # Provider responses may echo prompts or other sensitive data.
+        print(f"Error querying model {model}: HTTP {e.response.status_code}")
         return None
     except Exception as e:
-        print(f"Error querying {url} for model {model}: {e}")
+        # Avoid logging exception text, which can include credentials in request URLs.
+        print(f"Error querying model {model}: {type(e).__name__}")
         return None
 
 
@@ -82,19 +83,24 @@ async def query_gemini(
             if "candidates" in data and len(data["candidates"]) > 0:
                 # Some candidates might be blocked by safety filters and lack "content"
                 if "content" in data["candidates"][0] and "parts" in data["candidates"][0]["content"]:
-                    content = data["candidates"][0]["content"]["parts"][0]["text"]
+                    content = "".join(
+                        part.get("text", "")
+                        for part in data["candidates"][0]["content"]["parts"]
+                        if isinstance(part, dict)
+                    )
                     return {
                         'content': content
                     }
                 else:
                     return {'content': f"Gemini API blocked response: {data['candidates'][0].get('finishReason', 'Unknown reason')}"}
-            return {'content': f"Gemini API Error: No candidates returned. Response: {data}"}
+            # Keep prompt feedback without exposing full provider response payloads.
+            reason = (data.get("promptFeedback") or {}).get("blockReason", "No candidates returned")
+            return {'content': f"Gemini API Error: {reason}"}
     except httpx.HTTPStatusError as e:
-        error_text = e.response.text
-        print(f"Error querying Gemini model {model}: HTTP {e.response.status_code} - {error_text}")
+        print(f"Error querying Gemini model {model}: HTTP {e.response.status_code}")
         return None
     except Exception as e:
-        print(f"Error querying Gemini model {model}: {e}")
+        print(f"Error querying Gemini model {model}: {type(e).__name__}")
         return None
 
 
@@ -127,7 +133,7 @@ async def query_model(
         )
     elif provider == "huggingface":
         return await query_openai_compatible(
-            url=f"https://api-inference.huggingface.co/models/{model}/v1/chat/completions",
+            url="https://router.huggingface.co/v1/chat/completions",
             api_key=api_key,
             model=model,
             messages=messages,
@@ -173,6 +179,9 @@ async def query_models_parallel(
         Dict mapping model id to response
     """
     import asyncio
+
+    if max_concurrent < 1:
+        raise ValueError("max_concurrent must be at least 1")
 
     # Filter to only models where we have a key for the provider
     valid_models = []

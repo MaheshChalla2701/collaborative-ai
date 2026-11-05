@@ -77,7 +77,23 @@
 
 .s2-rank-row.top .s2-rank-num { color: var(--success); }
 
-.s2-rank-name { flex: 1; }
+.s2-rank-name {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.s2-self-badge {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(148, 163, 184, 0.12);
+  color: var(--text-muted);
+  font-style: italic;
+  font-weight: 400;
+}
 
 /* Aggregate leaderboard */
 .s2-leaderboard {
@@ -89,6 +105,9 @@
 }
 
 .s2-lb-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   font-size: 10px;
   font-weight: 700;
   text-transform: uppercase;
@@ -96,6 +115,14 @@
   color: var(--text-muted);
   padding: 10px 14px 8px;
   border-bottom: 1px solid rgba(34,211,238,0.12);
+}
+
+.s2-lb-subtitle {
+  font-size: 9px;
+  font-weight: 500;
+  color: var(--accent-primary);
+  text-transform: none;
+  letter-spacing: normal;
 }
 
 .s2-lb-list { display: flex; flex-direction: column; }

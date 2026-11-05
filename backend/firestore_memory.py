@@ -5,14 +5,19 @@ Structure:
   facts:          list[str]   — long-term extracted facts (max 100)
   recent_queries: list[dict]  — rolling last 15 Q&A pairs
   updated_at:     str
+
+In LOCAL_DEV mode (no Firebase credentials) an in-process dict is used instead.
 """
 
 import re
 from datetime import datetime
 from typing import List, Dict, Any, Optional
-from .firebase_admin_init import get_db
+from .firebase_admin_init import get_db, LOCAL_DEV
 
 MAX_RECENT = 15
+
+# In-memory fallback for LOCAL_DEV
+_local_memory: Dict[str, Dict] = {}
 
 
 def _mem_ref(uid: str):
@@ -21,6 +26,8 @@ def _mem_ref(uid: str):
 
 def get_memory(uid: str) -> Dict[str, Any]:
     """Load memory document for a user."""
+    if LOCAL_DEV:
+        return _local_memory.get(uid, {"facts": [], "recent_queries": [], "updated_at": ""})
     doc = _mem_ref(uid).get()
     if not doc.exists:
         return {"facts": [], "recent_queries": [], "updated_at": ""}
@@ -57,12 +64,16 @@ def get_memory_prompt(uid: str) -> Optional[str]:
 
 
 def _save_memory(uid: str, facts: List[str], recent_queries: List[Dict]) -> None:
-    """Persist memory back to Firestore."""
-    _mem_ref(uid).set({
+    """Persist memory back to Firestore (or local dict in LOCAL_DEV mode)."""
+    data = {
         "facts": facts[:100],
         "recent_queries": recent_queries[-MAX_RECENT:],
         "updated_at": datetime.utcnow().isoformat(),
-    })
+    }
+    if LOCAL_DEV:
+        _local_memory[uid] = data
+    else:
+        _mem_ref(uid).set(data)
 
 
 async def extract_and_update_memory(

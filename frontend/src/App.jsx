@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import Sidebar from './components/Sidebar';
 import ChatInterface from './components/ChatInterface';
-import SettingsModal from './components/SettingsModal';
+import SettingsModal, { DEFAULT_CONFIG } from './components/SettingsModal';
 import AuthPage from './components/AuthPage';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { api, setTokenGetter } from './api';
@@ -19,8 +19,8 @@ function AppInner() {
   const [isSettingsOpen, setIsSettingsOpen]           = useState(false);
   const skipNextLoadRef = useRef(false);
 
-  // Derive config from Firestore settings (loaded by AuthContext)
-  const [appConfig, setAppConfig] = useState(null);
+  // Derive config from settings, defaulting to verified working models and keys
+  const [appConfig, setAppConfig] = useState(DEFAULT_CONFIG);
 
   // Inject token getter into api module
   useEffect(() => {
@@ -31,10 +31,13 @@ function AppInner() {
   useEffect(() => {
     if (userSettings) {
       if (userSettings.council_models?.length > 0 && userSettings.master_model) {
-        setAppConfig(userSettings);
+        setAppConfig({
+          ...DEFAULT_CONFIG,
+          ...userSettings,
+          keys: { ...DEFAULT_CONFIG.keys, ...(userSettings.keys || {}) }
+        });
       } else {
-        // First time user — open settings
-        setIsSettingsOpen(true);
+        setAppConfig(DEFAULT_CONFIG);
       }
     }
   }, [userSettings]);

@@ -6,7 +6,7 @@ import {
   sendPasswordResetEmail,
   updateProfile,
 } from 'firebase/auth';
-import { auth, googleProvider } from '../firebase';
+import { auth, firebaseConfigured, googleProvider } from '../firebase';
 import './AuthPage.css';
 
 // Google SVG icon
@@ -102,6 +102,13 @@ export default function AuthPage() {
           </div>
         </div>
 
+        {!firebaseConfigured && (
+          <div className="auth-error" role="alert">
+            Firebase isn’t configured. Add the required VITE_FIREBASE_* values to
+            frontend/.env.local, then restart the frontend.
+          </div>
+        )}
+
         {/* Mode heading */}
         <h1 className="auth-title">
           {mode === 'login'    ? 'Welcome back'      : ''}
@@ -117,7 +124,7 @@ export default function AuthPage() {
         {/* Google button (not for forgot) */}
         {mode !== 'forgot' && (
           <>
-            <button className="auth-google-btn" onClick={handleGoogle} disabled={loading}>
+            <button className="auth-google-btn" onClick={handleGoogle} disabled={!firebaseConfigured || loading}>
               <GoogleIcon />
               Continue with Google
             </button>
@@ -154,7 +161,7 @@ export default function AuthPage() {
               Forgot password?
             </button>
 
-            <button type="submit" className="auth-submit" disabled={loading}>
+            <button type="submit" className="auth-submit" disabled={!firebaseConfigured || loading}>
               {loading ? <span className="auth-spinner" /> : 'Sign In'}
             </button>
           </form>
@@ -188,7 +195,7 @@ export default function AuthPage() {
             <input className="auth-input" type="password" value={confirm}
               onChange={e => setConfirm(e.target.value)} placeholder="••••••••" required />
 
-            <button type="submit" className="auth-submit" disabled={loading}>
+            <button type="submit" className="auth-submit" disabled={!firebaseConfigured || loading}>
               {loading ? <span className="auth-spinner" /> : 'Create Account'}
             </button>
           </form>
@@ -201,7 +208,7 @@ export default function AuthPage() {
             <input className="auth-input" type="email" value={email}
               onChange={e => setEmail(e.target.value)} placeholder="you@example.com" required />
 
-            <button type="submit" className="auth-submit" disabled={loading}>
+            <button type="submit" className="auth-submit" disabled={!firebaseConfigured || loading}>
               {loading ? <span className="auth-spinner" /> : 'Send Reset Email'}
             </button>
 

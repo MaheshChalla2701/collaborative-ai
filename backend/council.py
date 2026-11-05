@@ -127,29 +127,64 @@ async def stage3_synthesize_final(
     config: Any = None
 ) -> Dict[str, Any]:
     """
-    Stage 3: Chairman synthesizes final response.
+    Stage 3: Chairman synthesizes final response with intelligent prompt budgeting
+    and automatic fallback across models.
     """
-    stage1_text = "\n\n".join([
-        f"Model: {result['model']}\nResponse: {result['response']}"
-        for result in stage1_results
+    import asyncio
+
+    if not stage1_results:
+        return {
+            "model": "error",
+            "response": "No responses available to synthesize."
+        }
+
+    # ── 1. Calculate unbiased aggregate peer rankings (excluding self-ratings) ─
+    labels = [chr(65 + i) for i in range(len(stage1_results))]
+    label_to_model = {
+        f"Response {label}": result['model']
+        for label, result in zip(labels, stage1_results)
+    }
+    aggregate_rankings = calculate_aggregate_rankings(stage2_results, label_to_model)
+    leaderboard_text = "\n".join([
+        f"#{i+1}: {agg['model']} (Average Peer Rank: {agg['average_rank']}, votes: {agg['rankings_count']})"
+        for i, agg in enumerate(aggregate_rankings)
     ])
 
-    stage2_text = "\n\n".join([
-        f"Model: {result['model']}\nRanking: {result['ranking']}"
-        for result in stage2_results
-    ])
+    # ── 2. Format Stage 1 text (with per-model truncation to prevent HTTP 413) ──
+    stage1_parts = []
+    for r in stage1_results:
+        resp = r.get('response', '').strip()
+        if len(resp) > 2500:
+            resp = resp[:2500] + "\n...[response trimmed for length]..."
+        stage1_parts.append(f"Model: {r['model']}\nResponse: {resp}")
+    stage1_text = "\n\n".join(stage1_parts)
 
+    # ── 3. Format Stage 2 text (summarize/truncate long critiques) ───────────
+    stage2_parts = []
+    for r in stage2_results:
+        rank_text = r.get('ranking', '').strip()
+        if len(rank_text) > 1200:
+            if "FINAL RANKING:" in rank_text:
+                critique, final_rank = rank_text.split("FINAL RANKING:", 1)
+                rank_text = critique[:800] + "\n...[critique trimmed]...\n\nFINAL RANKING:" + final_rank
+            else:
+                rank_text = rank_text[:1200] + "\n...[ranking trimmed]..."
+        stage2_parts.append(f"Model: {r['model']}\nRanking:\n{rank_text}")
+    stage2_text = "\n\n".join(stage2_parts)
+
+    # ── 4. Format conversation history context ──────────────────────────────
     context_summary = ""
     if conversation_history and len(conversation_history) > 0:
         context_parts = []
-        for msg in conversation_history:
+        for msg in conversation_history[-4:]:
             if msg.get('role') == 'user':
-                context_parts.append(f"User: {msg.get('content', '')}")
+                context_parts.append(f"User: {msg.get('content', '')[:300]}")
             elif msg.get('role') == 'assistant' and msg.get('stage3'):
-                context_parts.append(f"Council: {msg['stage3'].get('response', '')[:500]}...")
-        context_summary = f"\n\nCONVERSATION HISTORY:\n" + "\n".join(context_parts[-6:])
+                context_parts.append(f"Council: {msg['stage3'].get('response', '')[:300]}...")
+        if context_parts:
+            context_summary = f"\n\nCONVERSATION HISTORY:\n" + "\n".join(context_parts)
 
-    chairman_prompt = f"""You are the Chairman of an LLM Council. Multiple AI models have provided responses to a user's question, and then ranked each other's responses.{context_summary}
+    chairman_prompt = f"""You are the Chairman of an LLM Council. Multiple AI models have provided responses to a user's question, and then ranked each other's responses in a double-blind peer review (self-votes are excluded from the aggregate leaderboard to prevent bias).{context_summary}
 
 Current Question: {user_query}
 
@@ -159,10 +194,13 @@ STAGE 1 - Individual Responses:
 STAGE 2 - Peer Rankings:
 {stage2_text}
 
+STAGE 2 AGGREGATE LEADERBOARD (Unbiased — self-votes excluded):
+{leaderboard_text}
+
 Your task as Chairman is to synthesize all of this information into a single, comprehensive, accurate answer to the user's current question. Consider:
 - The conversation history and context (if any)
 - The individual responses and their insights
-- The peer rankings and what they reveal about response quality
+- The peer rankings and leaderboard (noting which responses peers favored)
 - Any patterns of agreement or disagreement
 
 Provide a clear, well-reasoned final answer that represents the council's collective wisdom:"""
@@ -174,23 +212,71 @@ Provide a clear, well-reasoned final answer that represents the council's collec
         chairman_messages.append({"role": "system", "content": memory_prompt})
     chairman_messages.append({"role": "user", "content": chairman_prompt})
 
-    master_model = config.master_model.dict()
-    response = await query_model(
-        model=master_model["id"],
-        provider=master_model["provider"],
-        api_key=config.keys.get(master_model["provider"], ""),
-        messages=chairman_messages
-    )
+    # ── 5. Build candidate models list for Stage 3 (Master + Fallbacks) ───────
+    master_dict = config.master_model.dict() if hasattr(config.master_model, 'dict') else config.master_model
+    candidates = [master_dict]
 
-    if response is None:
-        return {
-            "model": master_model["id"],
-            "response": "Error: Unable to generate final synthesis."
-        }
+    # Add fallback models from council that have an active key
+    for m in config.council_models:
+        m_dict = m.dict() if hasattr(m, 'dict') else m
+        if m_dict["id"] != master_dict["id"] and m_dict.get("provider") in config.keys and config.keys[m_dict["provider"]]:
+            # Prioritize Gemini models as fallbacks because of their 1M context window
+            if m_dict.get("provider") == "gemini":
+                candidates.insert(1, m_dict)
+            else:
+                candidates.append(m_dict)
+
+    # Deduplicate candidates while preserving order
+    seen_ids = set()
+    unique_candidates = []
+    for c in candidates:
+        if c["id"] not in seen_ids:
+            seen_ids.add(c["id"])
+            unique_candidates.append(c)
+
+    # ── 6. Try candidates sequentially with retries ─────────────────────────
+    last_error_model = master_dict["id"]
+    for idx, model_cfg in enumerate(unique_candidates):
+        provider = model_cfg["provider"]
+        model_id = model_cfg["id"]
+        api_key = config.keys.get(provider, "")
+        if not api_key:
+            continue
+
+        if idx > 0:
+            print(f"[Stage 3] Primary chairman failed; falling back to {model_id} ({provider})...")
+
+        for attempt in range(2):
+            response = await query_model(
+                model=model_id,
+                provider=provider,
+                api_key=api_key,
+                messages=chairman_messages,
+                timeout=60.0
+            )
+            if response and response.get('content'):
+                return {
+                    "model": model_id,
+                    "response": response['content']
+                }
+            if attempt == 0:
+                await asyncio.sleep(1.5)
+
+        last_error_model = model_id
+
+    # ── 7. Graceful Fallback: Use top-ranked Stage 1 answer ──────────────────
+    if aggregate_rankings and stage1_results:
+        top_model_id = aggregate_rankings[0]["model"]
+        for r in stage1_results:
+            if r["model"] == top_model_id and r.get("response"):
+                return {
+                    "model": top_model_id,
+                    "response": f"*(Note: Council Chairman synthesis timed out. Displaying the #1 peer-ranked council response from {top_model_id}):*\n\n" + r["response"]
+                }
 
     return {
-        "model": master_model["id"],
-        "response": response.get('content', '')
+        "model": last_error_model,
+        "response": "Error: Unable to generate final synthesis."
     }
 
 
@@ -216,16 +302,32 @@ def calculate_aggregate_rankings(
     stage2_results: List[Dict[str, Any]],
     label_to_model: Dict[str, str]
 ) -> List[Dict[str, Any]]:
-    """Calculate aggregate rankings across all judge models."""
+    """
+    Calculate aggregate rankings across all judge models, strictly EXCLUDING
+    self-ratings to prevent self-enhancement bias.
+    """
     from collections import defaultdict
 
     model_positions = defaultdict(list)
+    has_multiple_models = len(stage2_results) > 1
 
     for ranking in stage2_results:
+        judge_model = ranking.get('model')
         parsed_ranking = parse_ranking_from_text(ranking['ranking'])
-        for position, label in enumerate(parsed_ranking, start=1):
+
+        # Exclude the judge's own response so only peer ratings count
+        peer_labels = []
+        for label in parsed_ranking:
             if label in label_to_model:
-                model_positions[label_to_model[label]].append(position)
+                candidate_model = label_to_model[label]
+                # Skip self-votes when there are multiple models in the council
+                if not has_multiple_models or candidate_model != judge_model:
+                    peer_labels.append(label)
+
+        # Normalize relative positions among peers (1, 2, 3...)
+        for position, label in enumerate(peer_labels, start=1):
+            candidate_model = label_to_model[label]
+            model_positions[candidate_model].append(position)
 
     aggregate = []
     for model, positions in model_positions.items():

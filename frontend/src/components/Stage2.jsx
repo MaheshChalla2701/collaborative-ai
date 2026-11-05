@@ -40,13 +40,18 @@ export default function Stage2({ rankings, labelToModel, aggregateRankings }) {
         <div className="s2-panel">
           <div className="s2-rank-list">
             {active.parsed_ranking.map((label, i) => {
-              const name = labelToModel?.[label]
-                ? shortName(labelToModel[label])
+              const modelId = labelToModel?.[label];
+              const name = modelId
+                ? shortName(modelId)
                 : label;
+              const isSelf = modelId && modelId === active.model;
               return (
-                <div key={i} className={`s2-rank-row ${i === 0 ? 'top' : ''}`}>
+                <div key={i} className={`s2-rank-row ${i === 0 ? 'top' : ''} ${isSelf ? 'is-self' : ''}`}>
                   <span className="s2-rank-num">#{i + 1}</span>
-                  <span className="s2-rank-name">{name}</span>
+                  <span className="s2-rank-name">
+                    {name}
+                    {isSelf && <span className="s2-self-badge">Self (excluded from leaderboard)</span>}
+                  </span>
                 </div>
               );
             })}
@@ -57,7 +62,10 @@ export default function Stage2({ rankings, labelToModel, aggregateRankings }) {
       {/* Aggregate leaderboard */}
       {aggregateRankings && aggregateRankings.length > 0 && (
         <div className="s2-leaderboard">
-          <div className="s2-lb-title">Overall Ranking</div>
+          <div className="s2-lb-title">
+            <span>Overall Ranking</span>
+            <span className="s2-lb-subtitle">Self-votes excluded</span>
+          </div>
           <div className="s2-lb-list">
             {aggregateRankings.map((agg, i) => (
               <div key={i} className={`s2-lb-row ${i === 0 ? 'winner' : ''}`}>

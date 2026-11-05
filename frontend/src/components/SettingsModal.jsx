@@ -10,14 +10,9 @@ const PROVIDERS = [
     icon: '⚡',
     docsUrl: 'https://console.groq.com/keys',
     models: [
-      { id: 'llama-3.1-8b-instant',                      name: 'Llama 3.1 8B Instant',    tier: 'Free', context: '128K' },
-      { id: 'llama-3.3-70b-versatile',                   name: 'Llama 3.3 70B Versatile', tier: 'Free', context: '128K' },
-      { id: 'meta-llama/llama-4-scout-17b-16e-instruct', name: 'Llama 4 Scout 17B',       tier: 'Free', context: '128K' },
-      { id: 'qwen/qwen3-32b',                            name: 'Qwen 3 32B',              tier: 'Free', context: '128K' },
-      { id: 'openai/gpt-oss-20b',                        name: 'GPT-OSS 20B',             tier: 'Free', context: '32K'  },
-      { id: 'openai/gpt-oss-120b',                       name: 'GPT-OSS 120B',            tier: 'Free', context: '32K'  },
-      { id: 'groq/compound-mini',                        name: 'Groq Compound Mini',      tier: 'Free', context: '128K' },
-      { id: 'groq/compound',                             name: 'Groq Compound',           tier: 'Free', context: '128K' },
+      { id: 'openai/gpt-oss-20b', name: 'GPT-OSS 20B', tier: 'Free', context: '131K' },
+      { id: 'openai/gpt-oss-120b', name: 'GPT-OSS 120B', tier: 'Free', context: '131K' },
+      { id: 'qwen/qwen3.8-27b', name: 'Qwen 3.8 27B', tier: 'Free', context: '131K' },
     ]
   },
   {
@@ -28,20 +23,21 @@ const PROVIDERS = [
     icon: '✨',
     docsUrl: 'https://aistudio.google.com/app/apikey',
     models: [
+      { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash', tier: 'Free', context: '1M' },
       { id: 'gemini-2.5-flash-lite', name: 'Gemini 2.5 Flash-Lite', tier: 'Free', context: '1M' },
-      { id: 'gemini-2.5-flash',      name: 'Gemini 2.5 Flash',      tier: 'Free', context: '1M' },
+      { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash-Lite', tier: 'Free', context: '1M' },
     ]
   },
   {
     key: 'cerebras',
     label: 'Cerebras',
     placeholder: 'csk_...',
-    description: 'Blazing fast inference on WSE-3 chips.',
+    description: 'Blazing fast inference on WSE-3 chips. (Requires active billing)',
     icon: '🧠',
     docsUrl: 'https://cloud.cerebras.ai/',
     models: [
-      { id: 'gpt-oss-120b', name: 'GPT-OSS 120B', tier: 'Free', context: '32K' },
-      { id: 'zai-glm-4.7',  name: 'ZAI GLM 4.7',  tier: 'Free', context: '32K' },
+      { id: 'gpt-oss-120b', name: 'GPT-OSS 120B', tier: 'Paid/Quota', context: '32K' },
+      { id: 'qwen-3.8-27b', name: 'Qwen 3.8 27B', tier: 'Paid/Quota', context: '32K' },
     ]
   },
   {
@@ -52,17 +48,10 @@ const PROVIDERS = [
     icon: '🔀',
     docsUrl: 'https://openrouter.ai/keys',
     models: [
-      { id: 'nvidia/nemotron-nano-9b-v2:free',                  name: 'Nemotron Nano 9B V2',    tier: 'Free', context: '128K' },
-      { id: 'nvidia/nemotron-nano-12b-v2-vl:free',              name: 'Nemotron Nano 12B VL',   tier: 'Free', context: '128K' },
-      { id: 'nvidia/nemotron-3-nano-30b-a3b:free',              name: 'Nemotron 3 Nano 30B',    tier: 'Free', context: '256K' },
-      { id: 'nvidia/nemotron-3-super-120b-a12b:free',           name: 'Nemotron 3 Super 120B',  tier: 'Free', context: '1M'   },
-      { id: 'nvidia/nemotron-3-ultra-550b-a55b:free',           name: 'Nemotron 3 Ultra 550B',  tier: 'Free', context: '1M'   },
-      { id: 'openai/gpt-oss-20b:free',                          name: 'GPT-OSS 20B',            tier: 'Free', context: '131K' },
-      { id: 'openai/gpt-oss-120b:free',                         name: 'GPT-OSS 120B',           tier: 'Free', context: '131K' },
-      { id: 'qwen/qwen3-next-80b-a3b-instruct:free',            name: 'Qwen3 Next 80B A3B',     tier: 'Free', context: '256K' },
-      { id: 'nex-agi/nex-n2-pro:free',                          name: 'Nex-N2-Pro',             tier: 'Free', context: '256K' },
-      { id: 'poolside/laguna-m.1:free',                         name: 'Laguna M.1',             tier: 'Free', context: '256K' },
-      { id: 'poolside/laguna-xs.2:free',                        name: 'Laguna XS.2',            tier: 'Free', context: '256K' },
+      { id: 'nvidia/nemotron-3-ultra-550b-a55b:free', name: 'Nemotron 3 Ultra 550B', tier: 'Free', context: '976K' },
+      { id: 'nvidia/nemotron-3.5-lightning:free', name: 'Nemotron 3.5 Lightning', tier: 'Free', context: '976K' },
+      { id: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', name: 'Nemotron 3 Nano Omni', tier: 'Free', context: '250K' },
+      { id: 'recursive/flint-v1.0:free', name: 'Recursive Flint v1', tier: 'Free', context: '256K' },
     ]
   }
 ];
@@ -74,26 +63,60 @@ PROVIDERS.forEach(p => p.models.forEach(m => { MODEL_LOOKUP[m.id] = { ...m, prov
 // Set of all valid model IDs in the current PROVIDERS list
 const VALID_MODEL_IDS = new Set(Object.keys(MODEL_LOOKUP));
 
+// ── Default API keys (from environment variables if present) ─────────────────
+const DEFAULT_KEYS = {
+  groq:        import.meta.env.VITE_DEFAULT_GROQ_KEY || '',
+  gemini:      import.meta.env.VITE_DEFAULT_GEMINI_KEY || '',
+  cerebras:    import.meta.env.VITE_DEFAULT_CEREBRAS_KEY || '',
+  openrouter:  import.meta.env.VITE_DEFAULT_OPENROUTER_KEY || '',
+};
+
+// Default council: verified free models that respond reliably
+const DEFAULT_COUNCIL_MODELS = [
+  { id: 'openai/gpt-oss-20b',                   provider: 'groq' },
+  { id: 'gemini-2.5-flash',                     provider: 'gemini' },
+  { id: 'nvidia/nemotron-3-ultra-550b-a55b:free', provider: 'openrouter' },
+];
+
+// Default master: Gemini 2.5 Flash (fast synthesis, 1M context, high reasoning)
+const DEFAULT_MASTER_MODEL = { id: 'gemini-2.5-flash', provider: 'gemini' };
+
+export const DEFAULT_CONFIG = {
+  keys: DEFAULT_KEYS,
+  council_models: DEFAULT_COUNCIL_MODELS,
+  master_model: DEFAULT_MASTER_MODEL,
+};
+
 export default function SettingsModal({ isOpen, onClose, onSave, initialConfig }) {
   const [activeTab, setActiveTab] = useState('keys');
-  const [keys, setKeys] = useState({ groq: '', gemini: '', cerebras: '', openrouter: '' });
+  const [keys, setKeys] = useState(DEFAULT_KEYS);
   const [showKeys, setShowKeys] = useState({ groq: false, gemini: false, cerebras: false, openrouter: false });
-  const [selectedModels, setSelectedModels] = useState([]);
-  const [masterModel, setMasterModel] = useState(null);
+  const [selectedModels, setSelectedModels] = useState(DEFAULT_COUNCIL_MODELS);
+  const [masterModel, setMasterModel] = useState(DEFAULT_MASTER_MODEL);
 
   useEffect(() => {
-    if (isOpen && initialConfig) {
-      setKeys(initialConfig.keys || { groq: '', gemini: '', cerebras: '', openrouter: '' });
-      // Filter out any stale model IDs that no longer exist in the current PROVIDERS list.
-      // This prevents old localStorage data (from previous app versions with different models)
-      // from silently inflating the council and sending invalid model IDs to the backend.
-      const validCouncilModels = (initialConfig.council_models || []).filter(
-        m => VALID_MODEL_IDS.has(m.id)
-      );
-      setSelectedModels(validCouncilModels);
-      // Also validate the master model
-      const savedMaster = initialConfig.master_model;
-      setMasterModel(savedMaster && VALID_MODEL_IDS.has(savedMaster.id) ? savedMaster : null);
+    if (isOpen) {
+      if (initialConfig && (initialConfig.council_models?.length > 0 || Object.values(initialConfig.keys || {}).some(v => v))) {
+        // User has saved settings — load them (merging defaults for any missing keys)
+        const mergedKeys = { ...DEFAULT_KEYS, ...initialConfig.keys };
+        setKeys(mergedKeys);
+        // Filter out any stale model IDs that no longer exist in the current PROVIDERS list.
+        // This prevents old localStorage data (from previous app versions with different models)
+        // from silently inflating the council and sending invalid model IDs to the backend.
+        const validCouncilModels = (initialConfig.council_models || []).filter(
+          m => VALID_MODEL_IDS.has(m.id)
+        );
+        setSelectedModels(validCouncilModels.length > 0 ? validCouncilModels : DEFAULT_COUNCIL_MODELS);
+        // Also validate the master model
+        const savedMaster = initialConfig.master_model;
+        const validMaster = savedMaster && VALID_MODEL_IDS.has(savedMaster.id) ? savedMaster : null;
+        setMasterModel(validMaster ?? DEFAULT_MASTER_MODEL);
+      } else {
+        // First-time / no saved config — load defaults
+        setKeys(DEFAULT_KEYS);
+        setSelectedModels(DEFAULT_COUNCIL_MODELS);
+        setMasterModel(DEFAULT_MASTER_MODEL);
+      }
     }
   }, [isOpen, initialConfig]);
 
