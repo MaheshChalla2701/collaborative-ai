@@ -21,6 +21,25 @@
   animation: enter .5s ease both;
 }
 
+.app-loading-skip {
+  margin-top: 6px;
+  background: transparent;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.12));
+  color: var(--text-secondary, #a1a1aa);
+  padding: 8px 18px;
+  border-radius: 999px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  animation: enter 0.3s ease both;
+}
+
+.app-loading-skip:hover {
+  color: var(--text-primary, #ffffff);
+  border-color: var(--border-strong, rgba(255, 255, 255, 0.3));
+  background: var(--bg-surface, rgba(255, 255, 255, 0.06));
+}
+
 .configuration-notice {
   position: absolute;
   inset: 70px 24px 24px 290px;

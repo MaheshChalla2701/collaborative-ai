@@ -1,11 +1,10 @@
-import { lazy, Suspense, useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import Sidebar from './components/Sidebar';
 import ChatInterface from './components/ChatInterface';
 import SettingsModal from './components/SettingsModal';
 import { DEFAULT_CONFIG } from './councilConfig';
 import AuthPage from './components/AuthPage';
 import Icon from './components/Icon';
-const FigureGallery = lazy(() => import('./components/FigureGallery'));
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { api, setTokenGetter } from './api';
 import './App.css';
@@ -21,13 +20,17 @@ function AppInner() {
   const [isLoading, setIsLoading]                     = useState(false);
   const [isSettingsOpen, setIsSettingsOpen]           = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [isFigureGalleryOpen, setIsFigureGalleryOpen] = useState(false);
   const closeSidebar = useCallback(() => setIsSidebarOpen(false), []);
   const skipNextLoadRef = useRef(false);
 
-  const appConfig = userSettings?.council_models?.length > 0 && userSettings?.master_model
-    ? { ...DEFAULT_CONFIG, ...userSettings, keys: { ...DEFAULT_CONFIG.keys, ...userSettings.keys } }
-    : DEFAULT_CONFIG;
+  const savedCouncilConfig = userSettings?.council_models?.length > 0 && userSettings?.master_model
+    ? userSettings
+    : {};
+  const appConfig = {
+    ...DEFAULT_CONFIG,
+    ...savedCouncilConfig,
+    keys: { ...DEFAULT_CONFIG.keys, ...(userSettings?.keys || {}) },
+  };
 
   const loadConversations = useCallback(async () => {
     try { setConversations(await api.listConversations()); }
@@ -61,7 +64,10 @@ function AppInner() {
     }
   }, [currentConversationId]);
 
-  const hasValidConfig = appConfig?.council_models?.length > 0 && appConfig?.master_model;
+  const hasValidConfig = appConfig?.council_models?.length > 0
+    && appConfig?.master_model
+    && Boolean(appConfig.keys?.[appConfig.master_model.provider]?.trim())
+    && appConfig.council_models.some(model => Boolean(appConfig.keys?.[model.provider]?.trim()));
 
   const handleNewConversation = () => {
     setCurrentConversationId(null);
@@ -86,8 +92,7 @@ function AppInner() {
       await api.saveUserSettings(config);
       await refreshSettings();
     } catch (e) {
-      console.error('Failed to save settings to cloud:', e);
-      throw e;
+      console.warn('Failed to save settings to cloud, saved locally:', e);
     }
   };
 
@@ -125,18 +130,33 @@ function AppInner() {
           case 'stage1_start':    update(m => ({ ...m, loading: { ...m.loading, stage1: true } })); break;
           case 'stage1_complete': update(m => ({ ...m, stage1: event.data, loading: { ...m.loading, stage1: false } })); break;
           case 'stage2_start':    update(m => ({ ...m, loading: { ...m.loading, stage2: true } })); break;
-          case 'stage2_complete': update(m => ({ ...m, stage2: event.data, metadata: event.metadata, loading: { ...m.loading, stage2: false } })); break;
-          case 'stage3_start':    update(m => ({ ...m, loading: { ...m.loading, stage3: true } })); break;
-          case 'stage3_complete': update(m => ({ ...m, stage3: event.data, loading: { ...m.loading, stage3: false } })); break;
+          case 'stage2_complete': update(m => ({ ...m, stage2: event.data, metadata: event.metadata, loading: { ...m.loading, stage1: false, stage2: false } })); break;
+          case 'stage3_start':    update(m => ({ ...m, loading: { ...m.loading, stage1: false, stage2: false, stage3: true } })); break;
+          case 'stage3_complete': update(m => ({ ...m, stage3: event.data, loading: { stage1: false, stage2: false, stage3: false } })); break;
           case 'title_complete':  loadConversations(); break;
           case 'complete':        loadConversations(); setIsLoading(false); break;
-          case 'error':           console.error('Stream error:', event.message); setIsLoading(false); break;
+          case 'error':
+            console.error('Stream error:', event.message);
+            update(m => ({ ...m, error: event.message, loading: { stage1: false, stage2: false, stage3: false } }));
+            setIsLoading(false);
+            break;
           default: break;
         }
       });
     } catch (error) {
       console.error('Failed to send message:', error);
-      setCurrentConversation(prev => ({ ...prev, messages: prev.messages.slice(0, -2) }));
+      setCurrentConversation(prev => {
+        const messages = [...(prev?.messages || [])];
+        const assistant = messages[messages.length - 1];
+        if (assistant?.role === 'assistant') {
+          messages[messages.length - 1] = {
+            ...assistant,
+            error: error.message || 'The council stream ended unexpectedly. Please try again.',
+            loading: { stage1: false, stage2: false, stage3: false },
+          };
+        }
+        return { ...prev, messages };
+      });
       setIsLoading(false);
     }
   };
@@ -153,7 +173,6 @@ function AppInner() {
         onNewConversation={handleNewConversation}
         onDeleteConversation={handleDeleteConversation}
         onOpenSettings={() => setIsSettingsOpen(true)}
-        onOpenFigures={() => setIsFigureGalleryOpen(true)}
         currentUser={currentUser}
         onSignOut={signOut}
       />
@@ -179,7 +198,6 @@ function AppInner() {
         initialConfig={appConfig}
         onSave={handleSaveSettings}
       />}
-      <Suspense fallback={null}><FigureGallery isOpen={isFigureGalleryOpen} onClose={() => setIsFigureGalleryOpen(false)} /></Suspense>
     </div>
   );
 }
@@ -188,12 +206,31 @@ function AppInner() {
 
 function AppRoot() {
   const { currentUser, loading } = useAuth();
+  const [showSlowNotice, setShowSlowNotice] = useState(false);
+  const [forceContinue, setForceContinue] = useState(false);
 
-  if (loading) {
+  useEffect(() => {
+    if (loading) {
+      const timer = setTimeout(() => setShowSlowNotice(true), 1500);
+      return () => clearTimeout(timer);
+    }
+    setShowSlowNotice(false);
+  }, [loading]);
+
+  if (loading && !forceContinue) {
     return (
       <div className="app-loading" role="status">
         <span className="brand-mark"><Icon name="layers" size={24} /></span>
         <span>Opening your workspace...</span>
+        {showSlowNotice && (
+          <button
+            type="button"
+            className="app-loading-skip"
+            onClick={() => setForceContinue(true)}
+          >
+            Taking longer than expected? Continue →
+          </button>
+        )}
       </div>
     );
   }

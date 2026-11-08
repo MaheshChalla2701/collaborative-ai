@@ -4,6 +4,8 @@ import Icon from './Icon';
 import ThemeControl from './ThemeControl';
 import './SettingsModal.css';
 
+const WORKSPACE_DEFAULT_MARKER = '__workspace_default__';
+
 export default function SettingsModal({ isOpen, onClose, onSave, initialConfig }) {
   const dialogRef = useRef(null);
   const [activeTab, setActiveTab] = useState('keys');
@@ -101,7 +103,7 @@ export default function SettingsModal({ isOpen, onClose, onSave, initialConfig }
                         <span className="sm-provider-name">{provider.label}</span>
                         <span className="sm-provider-desc">{provider.description}</span>
                       </div>
-                      {keys[provider.key] && <span className="sm-connected-badge">Key added</span>}
+                      {keys[provider.key] && <span className="sm-connected-badge">{keys[provider.key] === WORKSPACE_DEFAULT_MARKER ? 'Workspace default' : 'Key added'}</span>}
                     </div>
                     <div className="sm-key-input-row">
                       <div className="sm-key-input-wrap">

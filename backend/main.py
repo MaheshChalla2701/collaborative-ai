@@ -10,7 +10,7 @@ import json
 import asyncio
 import os
 
-from .firebase_admin_init import verify_token, LOCAL_DEV
+from .firebase_admin_init import verify_token_claims, LOCAL_DEV
 from . import firestore_memory as mem
 from . import user_settings as usettings
 
@@ -27,11 +27,15 @@ from .council import (
     stage3_synthesize_final,
     calculate_aggregate_rankings,
 )
+from .default_keys import effective_keys_for_user
 
 app = FastAPI(title="Collaborative AI API")
 
 # CORS
-_raw_origins = os.getenv("ALLOWED_ORIGINS", "http://localhost:5173,http://localhost:3000")
+_raw_origins = os.getenv(
+    "ALLOWED_ORIGINS",
+    "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000",
+)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[o.strip() for o in _raw_origins.split(",")],
@@ -43,15 +47,19 @@ app.add_middleware(
 
 # ── Auth dependency ───────────────────────────────────────────────────────────
 
-async def get_uid(authorization: Optional[str] = Header(default=None)) -> str:
+async def get_user_identity(authorization: Optional[str] = Header(default=None)) -> Dict[str, Optional[str]]:
     """Extract and verify the Firebase ID token from the Authorization header."""
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Missing or invalid Authorization header")
     token = authorization.split(" ", 1)[1]
     try:
-        return verify_token(token)
+        return verify_token_claims(token)
     except ValueError as e:
         raise HTTPException(status_code=401, detail=str(e))
+
+
+async def get_uid(identity: Dict[str, Optional[str]] = Depends(get_user_identity)) -> str:
+    return identity["uid"]
 
 
 # ── Pydantic models ───────────────────────────────────────────────────────────
@@ -85,9 +93,9 @@ async def root():
 # ── User Settings (API keys + model config) ───────────────────────────────────
 
 @app.get("/api/settings")
-async def get_settings(uid: str = Depends(get_uid)):
+async def get_settings(identity: Dict[str, Optional[str]] = Depends(get_user_identity)):
     """Load user's saved API keys and model configuration."""
-    return usettings.get_user_settings(uid)
+    return usettings.get_user_settings(identity["uid"], identity.get("email"))
 
 
 @app.put("/api/settings")
@@ -95,6 +103,20 @@ async def save_settings(request: SaveSettingsRequest, uid: str = Depends(get_uid
     """Save user's API keys and model configuration to Firestore."""
     usettings.save_user_settings(uid, request.dict())
     return {"status": "saved"}
+
+
+def resolve_request_config(request_config: SendMessageConfig, identity: Dict[str, Optional[str]]) -> SendMessageConfig:
+    """Use saved settings and approved server defaults for a message run."""
+    uid = identity["uid"]
+    email = identity.get("email")
+    saved = usettings.get_user_settings(uid, email)
+    request_config.keys = effective_keys_for_user(
+        uid,
+        email,
+        request_config.keys,
+        saved.get("keys"),
+    )
+    return request_config
 
 
 # ── Memory ────────────────────────────────────────────────────────────────────
@@ -148,16 +170,25 @@ async def delete_conversation(conversation_id: str, uid: str = Depends(get_uid))
 async def send_message_stream(
     conversation_id: str,
     request: SendMessageRequest,
-    uid: str = Depends(get_uid),
+    identity: Dict[str, Optional[str]] = Depends(get_user_identity),
 ):
     """Send a message and stream the 3-stage council process via SSE."""
+    uid = identity["uid"]
+    request.config = resolve_request_config(request.config, identity)
     conversation = storage.get_conversation(uid, conversation_id)
     if conversation is None:
         raise HTTPException(status_code=404, detail="Conversation not found")
 
     is_first_message = len(conversation["messages"]) == 0
 
+    async def keep_stream_alive(task):
+        while not task.done():
+            done, _ = await asyncio.wait({task}, timeout=15)
+            if not done:
+                yield f"data: {json.dumps({'type': 'heartbeat'})}\n\n"
+
     async def event_generator():
+        running_tasks = []
         try:
             conversation_history = conversation["messages"]
 
@@ -170,28 +201,40 @@ async def send_message_stream(
 
             # Stage 1
             yield f"data: {json.dumps({'type': 'stage1_start'})}\n\n"
-            stage1_results = await stage1_collect_responses(
+            stage1_task = asyncio.create_task(stage1_collect_responses(
                 request.content, conversation_history, uid=uid, config=request.config
-            )
+            ))
+            running_tasks.append(stage1_task)
+            async for heartbeat in keep_stream_alive(stage1_task):
+                yield heartbeat
+            stage1_results = stage1_task.result()
             if not stage1_results:
-                yield f"data: {json.dumps({'type': 'error', 'message': 'All models failed to respond, possibly due to rate limits. Please try again with fewer models.'})}\n\n"
+                yield f"data: {json.dumps({'type': 'error', 'message': 'No council model responded. Check provider connectivity, API keys, or model availability, then try again.'})}\n\n"
                 return
             yield f"data: {json.dumps({'type': 'stage1_complete', 'data': stage1_results})}\n\n"
 
             # Stage 2
             yield f"data: {json.dumps({'type': 'stage2_start'})}\n\n"
-            stage2_results, label_to_model = await stage2_collect_rankings(
+            stage2_task = asyncio.create_task(stage2_collect_rankings(
                 request.content, stage1_results, conversation_history, config=request.config
-            )
+            ))
+            running_tasks.append(stage2_task)
+            async for heartbeat in keep_stream_alive(stage2_task):
+                yield heartbeat
+            stage2_results, label_to_model = stage2_task.result()
             aggregate_rankings = calculate_aggregate_rankings(stage2_results, label_to_model)
             yield f"data: {json.dumps({'type': 'stage2_complete', 'data': stage2_results, 'metadata': {'label_to_model': label_to_model, 'aggregate_rankings': aggregate_rankings}})}\n\n"
 
             # Stage 3
             yield f"data: {json.dumps({'type': 'stage3_start'})}\n\n"
-            stage3_result = await stage3_synthesize_final(
+            stage3_task = asyncio.create_task(stage3_synthesize_final(
                 request.content, stage1_results, stage2_results,
                 conversation_history, uid=uid, config=request.config
-            )
+            ))
+            running_tasks.append(stage3_task)
+            async for heartbeat in keep_stream_alive(stage3_task):
+                yield heartbeat
+            stage3_result = stage3_task.result()
             yield f"data: {json.dumps({'type': 'stage3_complete', 'data': stage3_result})}\n\n"
 
             # Save complete assistant message
@@ -206,11 +249,19 @@ async def send_message_stream(
 
         except Exception as e:
             yield f"data: {json.dumps({'type': 'error', 'message': str(e)})}\n\n"
+        finally:
+            for task in running_tasks:
+                if not task.done():
+                    task.cancel()
 
     return StreamingResponse(
         event_generator(),
         media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache", "Connection": "keep-alive"},
+        headers={
+            "Cache-Control": "no-cache, no-transform",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
     )
 
 
@@ -220,8 +271,10 @@ async def send_message_stream(
 async def send_message(
     conversation_id: str,
     request: SendMessageRequest,
-    uid: str = Depends(get_uid),
+    identity: Dict[str, Optional[str]] = Depends(get_user_identity),
 ):
+    uid = identity["uid"]
+    request.config = resolve_request_config(request.config, identity)
     conversation = storage.get_conversation(uid, conversation_id)
     if conversation is None:
         raise HTTPException(status_code=404, detail="Conversation not found")

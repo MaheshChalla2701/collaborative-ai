@@ -11,7 +11,14 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(null);
   const [loading, setLoading] = useState(firebaseConfigured);
-  const [userSettings, setUserSettings] = useState(null);
+  const [userSettings, setUserSettings] = useState(() => {
+    try {
+      const raw = localStorage.getItem('collaborative_ai_user_settings');
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  });
 
   // Load user settings from backend (Firestore) when user logs in
   const loadUserSettings = useCallback(async (user) => {
@@ -25,36 +32,58 @@ export function AuthProvider({ children }) {
       setUserSettings(settings);
     } catch (err) {
       console.warn('Could not load user settings:', err);
-      setUserSettings({ keys: {}, council_models: [], master_model: null });
+      setUserSettings(prev => prev || { keys: {}, council_models: [], master_model: null });
     }
   }, []);
 
   useEffect(() => {
     if (!firebaseConfigured) {
+      setLoading(false);
       return undefined;
     }
+
+    // Safety watchdog: Under no circumstances should loading stay true for more than 2.5s
+    const watchdogTimer = setTimeout(() => {
+      setLoading(false);
+    }, 2500);
 
     let unsubscribe = () => {};
     try {
       unsubscribe = onAuthStateChanged(
         auth,
         (user) => {
+          clearTimeout(watchdogTimer);
           setCurrentUser(user);
-          void loadUserSettings(user).finally(() => setLoading(false));
+          if (user) {
+            // Race loading settings with a 1.5s timeout to ensure prompt UI availability
+            Promise.race([
+              loadUserSettings(user),
+              new Promise(resolve => setTimeout(resolve, 1500)),
+            ]).finally(() => {
+              setLoading(false);
+            });
+          } else {
+            setLoading(false);
+          }
         },
         (error) => {
+          clearTimeout(watchdogTimer);
           console.error('Firebase auth initialization failed:', error);
           setCurrentUser(null);
           setLoading(false);
         }
       );
     } catch (error) {
+      clearTimeout(watchdogTimer);
       console.error('Firebase auth initialization failed:', error);
       setCurrentUser(null);
       setLoading(false);
     }
 
-    return () => unsubscribe();
+    return () => {
+      clearTimeout(watchdogTimer);
+      unsubscribe();
+    };
   }, [loadUserSettings]);
 
   const getIdToken = useCallback(async () => {

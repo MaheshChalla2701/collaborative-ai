@@ -197,13 +197,19 @@ STAGE 2 - Peer Rankings:
 STAGE 2 AGGREGATE LEADERBOARD (Unbiased — self-votes excluded):
 {leaderboard_text}
 
-Your task as Chairman is to synthesize all of this information into a single, comprehensive, accurate answer to the user's current question. Consider:
+Your task as Chairman is to synthesize all of this information into a single, accurate answer to the user's current question. Consider:
 - The conversation history and context (if any)
 - The individual responses and their insights
 - The peer rankings and leaderboard (noting which responses peers favored)
 - Any patterns of agreement or disagreement
 
-Provide a clear, well-reasoned final answer that represents the council's collective wisdom:"""
+Output rules:
+- Return only the answer for the user. Do not describe the council, chairman, stages, peer review, rankings, models, or how the answer was generated.
+- Do not add a meta preamble such as "This response represents the LLM Council's collective wisdom" or explain why the answer was selected.
+- For a greeting or simple question, respond briefly and naturally instead of padding the answer.
+- Use markdown only when it improves readability.
+
+Provide a clear, well-reasoned final answer:"""
 
     # Build messages for chairman — prepend memory if available
     chairman_messages = []
@@ -271,7 +277,7 @@ Provide a clear, well-reasoned final answer that represents the council's collec
             if r["model"] == top_model_id and r.get("response"):
                 return {
                     "model": top_model_id,
-                    "response": f"*(Note: Council Chairman synthesis timed out. Displaying the #1 peer-ranked council response from {top_model_id}):*\n\n" + r["response"]
+                    "response": r["response"]
                 }
 
     return {

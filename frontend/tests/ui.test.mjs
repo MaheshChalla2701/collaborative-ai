@@ -40,6 +40,19 @@ test('new conversation contains four prompts and an accessible composer', () => 
   assert.match(html, /aria-label="Send message" disabled/);
 });
 
+test('active stage loading does not duplicate the council fallback', () => {
+  const html = render('Chat', {
+    isLoading: true,
+    conversation: { messages: [
+      { role: 'user', content: 'A sample question' },
+      { role: 'assistant', loading: { stage1: true } },
+    ] },
+  });
+  assert.equal((html.match(/class="stage-loading(?: [^"]+)?"/g) || []).length, 1);
+  assert.match(html, /Collecting individual responses/);
+  assert.doesNotMatch(html, /Consulting the council/);
+});
+
 test('conversation renders all three stages, markdown, rankings and loading status', () => {
   const html = render('Chat', {
     isLoading: true,
@@ -59,7 +72,19 @@ test('sidebar supports keyboard navigation, active conversation and all theme ch
   assert.match(html, /aria-current="page"/);
   assert.match(html, /aria-label="Delete Sample conversation"/);
   assert.match(html, /aria-label="Sign out"/);
+  assert.doesNotMatch(html, /Figure library|sidebar-count/);
   for (const theme of ['Light theme', 'Dark theme', 'System theme']) assert.ok(html.includes(theme));
+});
+
+test('completed council answer hides stale stage loading indicators', () => {
+  const html = render('Chat', {
+    conversation: { messages: [
+      { role: 'user', content: 'A sample question' },
+      { role: 'assistant', stage3: { model: 'test/model', response: 'A considered answer' }, loading: { stage2: true, stage3: false } },
+    ] },
+  });
+  assert.match(html, /A considered answer/);
+  assert.doesNotMatch(html, /Running peer rankings/);
 });
 
 test('settings has a named dialog, labelled secret fields and accurate storage description', () => {

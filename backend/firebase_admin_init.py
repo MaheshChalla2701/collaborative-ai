@@ -72,14 +72,19 @@ def verify_token(token: str) -> str:
     In LOCAL_DEV mode any non-empty token is accepted and returns a fixed uid.
     Raises ValueError if the token is invalid or expired.
     """
+    return verify_token_claims(token)["uid"]
+
+
+def verify_token_claims(token: str) -> dict:
+    """Verify a token and return the claims needed for access decisions."""
     if LOCAL_DEV:
         if token:
-            return _LOCAL_DEV_UID
+            return {"uid": _LOCAL_DEV_UID, "email": None}
         raise ValueError("Empty token")
 
     _init()
     try:
         decoded = firebase_auth.verify_id_token(token)
-        return decoded["uid"]
+        return {"uid": decoded["uid"], "email": decoded.get("email")}
     except Exception as e:
         raise ValueError(f"Invalid Firebase token: {e}")

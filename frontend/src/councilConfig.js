@@ -60,12 +60,13 @@ PROVIDERS.forEach(p => p.models.forEach(m => { MODEL_LOOKUP[m.id] = { ...m, prov
 // Set of all valid model IDs in the current PROVIDERS list
 export const VALID_MODEL_IDS = new Set(Object.keys(MODEL_LOOKUP));
 
-// ── Default API keys (from environment variables if present) ─────────────────
+// Provider keys are resolved by the backend. Never bundle provider secrets in
+// the browser; approved users receive a non-secret workspace marker instead.
 const DEFAULT_KEYS = {
-  groq:        import.meta.env.VITE_DEFAULT_GROQ_KEY || '',
-  gemini:      import.meta.env.VITE_DEFAULT_GEMINI_KEY || '',
-  cerebras:    import.meta.env.VITE_DEFAULT_CEREBRAS_KEY || '',
-  openrouter:  import.meta.env.VITE_DEFAULT_OPENROUTER_KEY || '',
+  groq: '',
+  gemini: '',
+  cerebras: '',
+  openrouter: '',
 };
 
 // Default council: verified free models that respond reliably

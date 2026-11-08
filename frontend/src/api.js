@@ -17,61 +17,121 @@ async function authHeaders() {
   };
 }
 
+// Resilient fetch wrapper with timeout and mixed-content guards
+async function fetchWithTimeout(url, options = {}, timeoutMs = 4000) {
+  const isHttps = typeof window !== 'undefined' && window.location.protocol === 'https:';
+  const isHttpTarget = url.startsWith('http://');
+
+  // Prevent mixed content browser hangs on HTTPS hosts
+  if (isHttps && isHttpTarget) {
+    console.warn(`[API] Insecure HTTP call to ${url} prevented on HTTPS deployment.`);
+    throw new Error('Mixed Content: Cannot make unencrypted HTTP requests from an HTTPS deployment.');
+  }
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const response = await fetch(url, {
+      ...options,
+      signal: options.signal || controller.signal,
+    });
+    return response;
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      throw new Error(`Request timed out after ${timeoutMs}ms`);
+    }
+    throw err;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
 export const api = {
 
   // ── User Settings ──────────────────────────────────────────────────────────
 
   async getUserSettings(token) {
-    const response = await fetch(`${API_BASE}/api/settings`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    if (!response.ok) return { keys: {}, council_models: [], master_model: null };
-    return response.json();
+    let cached = null;
+    try {
+      const raw = localStorage.getItem('collaborative_ai_user_settings');
+      if (raw) cached = JSON.parse(raw);
+    } catch {}
+
+    try {
+      const response = await fetchWithTimeout(`${API_BASE}/api/settings`, {
+        headers: { Authorization: `Bearer ${token}` },
+      }, 2500);
+
+      if (!response.ok) return cached || { keys: {}, council_models: [], master_model: null };
+      const data = await response.json();
+      try {
+        localStorage.setItem('collaborative_ai_user_settings', JSON.stringify(data));
+      } catch {}
+      return data;
+    } catch (err) {
+      console.warn('Backend settings unavailable, using local cache:', err.message);
+      return cached || { keys: {}, council_models: [], master_model: null };
+    }
   },
 
   async saveUserSettings(settings) {
-    const response = await fetch(`${API_BASE}/api/settings`, {
-      method: 'PUT',
-      headers: await authHeaders(),
-      body: JSON.stringify(settings),
-    });
-    if (!response.ok) throw new Error('Failed to save settings');
-    return response.json();
+    try {
+      localStorage.setItem('collaborative_ai_user_settings', JSON.stringify(settings));
+    } catch {}
+
+    try {
+      const response = await fetchWithTimeout(`${API_BASE}/api/settings`, {
+        method: 'PUT',
+        headers: await authHeaders(),
+        body: JSON.stringify(settings),
+      }, 4000);
+      if (!response.ok) throw new Error('Failed to save settings to server');
+      return response.json();
+    } catch (err) {
+      console.warn('Backend settings sync skipped, saved locally:', err.message);
+      return settings;
+    }
   },
 
   // ── Conversations ──────────────────────────────────────────────────────────
 
   async listConversations() {
-    const response = await fetch(`${API_BASE}/api/conversations`, {
-      headers: await authHeaders(),
-    });
-    if (!response.ok) throw new Error('Failed to list conversations');
-    return response.json();
+    try {
+      const response = await fetchWithTimeout(`${API_BASE}/api/conversations`, {
+        headers: await authHeaders(),
+      }, 3000);
+      if (!response.ok) return [];
+      return response.json();
+    } catch (err) {
+      console.warn('Could not list conversations:', err.message);
+      return [];
+    }
   },
 
   async createConversation() {
-    const response = await fetch(`${API_BASE}/api/conversations`, {
+    const response = await fetchWithTimeout(`${API_BASE}/api/conversations`, {
       method: 'POST',
       headers: await authHeaders(),
       body: JSON.stringify({}),
-    });
+    }, 5000);
     if (!response.ok) throw new Error('Failed to create conversation');
     return response.json();
   },
 
   async getConversation(conversationId) {
-    const response = await fetch(`${API_BASE}/api/conversations/${conversationId}`, {
+    const response = await fetchWithTimeout(`${API_BASE}/api/conversations/${conversationId}`, {
       headers: await authHeaders(),
-    });
+    }, 5000);
     if (!response.ok) throw new Error('Failed to get conversation');
     return response.json();
   },
 
   async deleteConversation(conversationId) {
-    const response = await fetch(`${API_BASE}/api/conversations/${conversationId}`, {
+    const response = await fetchWithTimeout(`${API_BASE}/api/conversations/${conversationId}`, {
       method: 'DELETE',
       headers: await authHeaders(),
-    });
+    }, 5000);
     if (!response.ok) throw new Error('Failed to delete conversation');
     return response.json();
   },
@@ -79,6 +139,13 @@ export const api = {
   // ── Streaming message ──────────────────────────────────────────────────────
 
   async sendMessageStream(conversationId, content, config, onEvent) {
+    const isHttps = typeof window !== 'undefined' && window.location.protocol === 'https:';
+    if (isHttps && (API_BASE.startsWith('http://localhost') || API_BASE.startsWith('http://127.0.0.1'))) {
+      throw new Error(
+        'Cannot connect to http://localhost from an HTTPS deployment. Please set VITE_API_URL in your Vercel Project Settings to your deployed backend URL.'
+      );
+    }
+
     const response = await fetch(
       `${API_BASE}/api/conversations/${conversationId}/message/stream`,
       {
@@ -88,48 +155,81 @@ export const api = {
       }
     );
 
-    if (!response.ok) throw new Error('Failed to send message');
+    if (!response.ok) {
+      let errDetail = 'Failed to send message';
+      try {
+        const errorBody = await response.json();
+        if (errorBody?.detail) errDetail = errorBody.detail;
+      } catch {}
+      throw new Error(errDetail);
+    }
+
+    if (!response.body) throw new Error('The council returned an empty stream');
 
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
+    let buffer = '';
+    let receivedTerminalEvent = false;
+
+    const processEvent = (block) => {
+      const data = block
+        .split(/\r?\n/)
+        .filter(line => line.startsWith('data: '))
+        .map(line => line.slice(6))
+        .join('\n');
+      if (!data) return;
+      const event = JSON.parse(data);
+      onEvent(event.type, event);
+      if (event.type === 'complete' || event.type === 'error') receivedTerminalEvent = true;
+    };
 
     while (true) {
       const { done, value } = await reader.read();
-      if (done) break;
+      if (done) {
+        buffer += decoder.decode();
+        break;
+      }
 
-      const chunk = decoder.decode(value);
-      const lines = chunk.split('\n');
-
-      for (const line of lines) {
-        if (line.startsWith('data: ')) {
-          const data = line.slice(6);
-          try {
-            const event = JSON.parse(data);
-            onEvent(event.type, event);
-          } catch (e) {
-            console.error('Failed to parse SSE event:', e);
-          }
-        }
+      buffer += decoder.decode(value, { stream: true });
+      const blocks = buffer.split(/\r?\n\r?\n/);
+      buffer = blocks.pop() || '';
+      for (const block of blocks) {
+        try { processEvent(block); }
+        catch (e) { console.error('Failed to parse SSE event:', e); }
       }
     }
+
+    if (buffer.trim()) {
+      try { processEvent(buffer); }
+      catch (e) { console.error('Failed to parse SSE event:', e); }
+    }
+    if (!receivedTerminalEvent) throw new Error('The council stream ended unexpectedly. Please try again.');
   },
 
   // ── Memory ─────────────────────────────────────────────────────────────────
 
   async getMemory() {
-    const response = await fetch(`${API_BASE}/api/memory`, {
-      headers: await authHeaders(),
-    });
-    if (!response.ok) throw new Error('Failed to get memory');
-    return response.json();
+    try {
+      const response = await fetchWithTimeout(`${API_BASE}/api/memory`, {
+        headers: await authHeaders(),
+      }, 3000);
+      if (!response.ok) return { memory: '' };
+      return response.json();
+    } catch {
+      return { memory: '' };
+    }
   },
 
   async clearMemory() {
-    const response = await fetch(`${API_BASE}/api/memory`, {
-      method: 'DELETE',
-      headers: await authHeaders(),
-    });
-    if (!response.ok) throw new Error('Failed to clear memory');
-    return response.json();
+    try {
+      const response = await fetchWithTimeout(`${API_BASE}/api/memory`, {
+        method: 'DELETE',
+        headers: await authHeaders(),
+      }, 3000);
+      if (!response.ok) throw new Error('Failed to clear memory');
+      return response.json();
+    } catch {
+      return { success: true };
+    }
   },
 };

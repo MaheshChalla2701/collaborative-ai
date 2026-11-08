@@ -57,6 +57,14 @@ export default function ChatInterface({ conversation, onSendMessage, isLoading, 
     if (!isLoading) onSendMessage(text);
   };
 
+  const hasActiveStageLoading = conversation?.messages?.some((msg) => (
+    msg.role === 'assistant' && (
+      (msg.loading?.stage1 && !msg.stage1 && !msg.stage2 && !msg.stage3) ||
+      (msg.loading?.stage2 && !msg.stage2 && !msg.stage3) ||
+      (msg.loading?.stage3 && !msg.stage3)
+    )
+  )) ?? false;
+
 
   return (
     <main className="chat-interface" inert={isSidebarOpen}>
@@ -99,19 +107,25 @@ export default function ChatInterface({ conversation, onSendMessage, isLoading, 
                     </div>
 
                     {/* Stage 1 */}
-                    {msg.loading?.stage1 && (
+                    {msg.loading?.stage1 && !msg.stage1 && !msg.stage2 && !msg.stage3 && (
                       <div className="stage-loading" role="status">
-                        <span className="stage-spinner" />
-                        Collecting individual responses…
+                        <span className="stage-spinner" aria-hidden="true" />
+                        <span className="stage-loading-copy">
+                          <strong>Collecting individual responses</strong>
+                          <span>Each model is answering independently</span>
+                        </span>
                       </div>
                     )}
                     {msg.stage1 && <Stage1 responses={msg.stage1} />}
 
                     {/* Stage 2 */}
-                    {msg.loading?.stage2 && (
+                    {msg.loading?.stage2 && !msg.stage2 && !msg.stage3 && (
                       <div className="stage-loading" role="status">
-                        <span className="stage-spinner" />
-                        Running peer rankings…
+                        <span className="stage-spinner" aria-hidden="true" />
+                        <span className="stage-loading-copy">
+                          <strong>Running peer rankings</strong>
+                          <span>Comparing responses anonymously</span>
+                        </span>
                       </div>
                     )}
                     {msg.stage2 && (
@@ -123,23 +137,30 @@ export default function ChatInterface({ conversation, onSendMessage, isLoading, 
                     )}
 
                     {/* Stage 3 */}
-                    {msg.loading?.stage3 && (
+                    {msg.loading?.stage3 && !msg.stage3 && (
                       <div className="stage-loading" role="status">
-                        <span className="stage-spinner" />
-                        Synthesizing final answer…
+                        <span className="stage-spinner" aria-hidden="true" />
+                        <span className="stage-loading-copy">
+                          <strong>Synthesizing final answer</strong>
+                          <span>Combining the strongest evidence</span>
+                        </span>
                       </div>
                     )}
                     {msg.stage3 && <Stage3 finalResponse={msg.stage3} />}
+                    {msg.error && <p className="chat-error" role="alert">{msg.error}</p>}
                   </div>
                 )}
               </div>
             ))
           )}
 
-          {isLoading && (
-            <div className="stage-loading" role="status" style={{ marginTop: 8 }}>
-              <span className="stage-spinner" />
-              Consulting the council…
+          {isLoading && !hasActiveStageLoading && (
+            <div className="stage-loading stage-loading-fallback" role="status">
+              <span className="stage-spinner" aria-hidden="true" />
+              <span className="stage-loading-copy">
+                <strong>Consulting the council</strong>
+                <span>Preparing the next perspective</span>
+              </span>
             </div>
           )}
 

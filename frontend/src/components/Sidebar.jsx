@@ -4,7 +4,7 @@ import ThemeControl from './ThemeControl';
 import './Sidebar.css';
 
 export default function Sidebar({ conversations, currentConversationId, onSelectConversation,
-  onNewConversation, onDeleteConversation, onOpenSettings, onOpenFigures, currentUser, onSignOut,
+  onNewConversation, onDeleteConversation, onOpenSettings, currentUser, onSignOut,
   isOpen, onClose, isLoading }) {
   const closeButtonRef = useRef(null);
   useEffect(() => {
@@ -53,7 +53,6 @@ export default function Sidebar({ conversations, currentConversationId, onSelect
         </nav>
         <div className="sidebar-footer">
           <button className="settings-btn" onClick={() => { onClose(); onOpenSettings(); }}><Icon name="settings" /> Council settings <Icon name="chevron" size={14} /></button>
-          <button className="settings-btn" onClick={() => { onClose(); onOpenFigures(); }}><Icon name="spark" /> Figure library <span className="sidebar-count">33</span></button>
           <div className="appearance-label eyebrow">Appearance</div>
           <ThemeControl />
           <div className="sidebar-profile"><span className="profile-avatar">{name.charAt(0).toUpperCase()}</span><div><strong>{name}</strong><span>Personal workspace</span></div><button className="icon-button" disabled={isLoading} onClick={onSignOut} aria-label="Sign out" title="Sign out"><Icon name="logout" size={17} /></button></div>

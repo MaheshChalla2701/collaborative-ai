@@ -130,8 +130,7 @@ export default function AuthPage() {
 
         {!firebaseConfigured && (
           <div className="auth-error" role="alert">
-            Firebase isn’t configured. Add the required VITE_FIREBASE_* values to
-            frontend/.env.local, then restart the frontend.
+            Firebase is not configured. Add the required VITE_FIREBASE_* environment variables (in .env.local for local dev, or Vercel Project Settings for cloud).
           </div>
         )}
 
@@ -275,6 +274,9 @@ function friendlyError(code) {
     'auth/weak-password':            'Password must be at least 6 characters.',
     'auth/too-many-requests':        'Too many attempts. Please try again later.',
     'auth/popup-closed-by-user':     'Sign-in popup was closed.',
+    'auth/popup-blocked':            'Sign-in popup was blocked by your browser. Please allow popups.',
+    'auth/unauthorized-domain':      'This domain is not authorized in Firebase. Add collaborative-ai-eight.vercel.app under Firebase Console > Authentication > Settings > Authorized domains.',
+    'auth/operation-not-allowed':    'This sign-in method is not enabled in Firebase Console.',
     'auth/network-request-failed':   'Network error. Check your connection.',
   };
   return map[code] || `Error: ${code}`;

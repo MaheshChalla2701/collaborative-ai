@@ -97,9 +97,17 @@ Create a root `.env` for Firebase Admin:
 FIREBASE_PROJECT_ID="..."
 FIREBASE_PRIVATE_KEY="..."
 FIREBASE_CLIENT_EMAIL="..."
+
+# Optional shared provider defaults. Use Firebase emails or UIDs, comma-separated.
+# These values belong in the backend environment, never in VITE_* variables.
+DEFAULT_API_KEY_USERS="friend@example.com,another-user-uid"
+DEFAULT_GROQ_KEY="..."
+DEFAULT_GEMINI_KEY="..."
+DEFAULT_CEREBRAS_KEY="..."
+DEFAULT_OPENROUTER_KEY="..."
 ```
 
-Provider keys are normally entered in **Council settings** after sign-in. Optional `VITE_DEFAULT_*_KEY` values are available in the example file when a local development setup needs pre-populated fields.
+Provider keys are normally entered in **Council settings** after sign-in. For approved users, shared defaults can be configured with the backend `DEFAULT_*_KEY` variables and the `DEFAULT_API_KEY_USERS` allowlist. During local development, existing `VITE_DEFAULT_*_KEY` values in `frontend/.env.local` are read by the backend only. The browser receives only a workspace-default marker; the real keys stay on the backend.
 
 ## Run locally
 

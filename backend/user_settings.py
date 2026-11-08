@@ -7,22 +7,25 @@ Stores API keys + model configuration per user at:
 from datetime import datetime
 from typing import Dict, Any, Optional
 from .firebase_admin_init import get_db
+from .default_keys import present_keys_for_user
 
 
 def _settings_ref(uid: str):
     return get_db().collection("users").document(uid).collection("settings").document("config")
 
 
-def get_user_settings(uid: str) -> Dict[str, Any]:
+def get_user_settings(uid: str, email: Optional[str] = None) -> Dict[str, Any]:
     """Return the user's saved API keys and model configuration."""
     doc = _settings_ref(uid).get()
     if not doc.exists:
         return {
-            "keys": {"groq": "", "gemini": "", "cerebras": "", "openrouter": ""},
+            "keys": present_keys_for_user(uid, email, None),
             "council_models": [],
             "master_model": None,
         }
-    return doc.to_dict()
+    data = doc.to_dict()
+    data["keys"] = present_keys_for_user(uid, email, data.get("keys"))
+    return data
 
 
 def save_user_settings(uid: str, settings: Dict[str, Any]) -> None:
