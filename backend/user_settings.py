@@ -7,7 +7,7 @@ Stores API keys + model configuration per user at:
 from datetime import datetime
 from typing import Dict, Any, Optional
 from .firebase_admin_init import get_db
-from .default_keys import present_keys_for_user
+from .default_keys import present_keys_for_user, workspace_defaults_for_user
 
 
 def _settings_ref(uid: str):
@@ -20,11 +20,13 @@ def get_user_settings(uid: str, email: Optional[str] = None) -> Dict[str, Any]:
     if not doc.exists:
         return {
             "keys": present_keys_for_user(uid, email, None),
+            "workspace_defaults": workspace_defaults_for_user(uid, email),
             "council_models": [],
             "master_model": None,
         }
     data = doc.to_dict()
     data["keys"] = present_keys_for_user(uid, email, data.get("keys"))
+    data["workspace_defaults"] = workspace_defaults_for_user(uid, email)
     return data
 
 

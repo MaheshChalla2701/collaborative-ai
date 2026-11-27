@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readFile } from 'node:fs/promises';
 import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
@@ -37,7 +38,16 @@ test('new conversation contains four prompts and an accessible composer', () => 
   assert.match(html, /Good questions deserve/);
   assert.equal((html.match(/class="suggestion-chip"/g) || []).length, 4);
   assert.match(html, /aria-label="Message your council"/);
+  assert.match(html, /class="message-input-wrap/);
+  assert.match(html, /aria-label="Enhance prompt" disabled/);
   assert.match(html, /aria-label="Send message" disabled/);
+});
+
+test('prompt enhancement shimmer respects reduced-motion preferences', async () => {
+  const css = await readFile(new URL('../src/components/ChatInterface.css', import.meta.url), 'utf8');
+  assert.match(css, /\.message-input-wrap\.is-enhancing::after/);
+  assert.match(css, /@keyframes prompt-shimmer/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
 });
 
 test('active stage loading does not duplicate the council fallback', () => {
@@ -61,10 +71,26 @@ test('conversation renders all three stages, markdown, rankings and loading stat
       { role: 'assistant', stage1: [{ model: 'test/model', response: '**Perspective**' }],
         stage2: [{ model: 'test/model', parsed_ranking: ['A'] }],
         metadata: { label_to_model: { A: 'test/model' }, aggregate_rankings: [{ model: 'test/model', average_rank: 1 }] },
-        stage3: { model: 'test/model', response: 'A considered answer' }, loading: { stage3: true } },
+        stage3: { model: 'test/model', response: 'A considered answer', quality: {
+          overall: 88, level: 'High', relevance: 94, factual_consistency: 82, completeness: 86, council_agreement: 100,
+        } }, loading: { stage3: true } },
     ] },
   });
-  for (const text of ['Individual perspectives', 'Peer review', 'Council answer', '<strong>Perspective</strong>', 'avg 1.0', 'A considered answer', 'role="status"']) assert.ok(html.includes(text), text);
+  for (const text of ['Individual perspectives', 'Peer review', 'Council answer', '<strong>Perspective</strong>', 'avg 1.0', 'A considered answer', 'Answer quality estimate', '88%', 'Relevance', 'Factual consistency', 'Completeness', 'Council agreement', 'Verify critical facts independently', 'role="status"']) assert.ok(html.includes(text), text);
+});
+
+test('answer appears while its quality evaluation is still running', () => {
+  const html = render('Chat', {
+    isLoading: true,
+    conversation: { messages: [
+      { role: 'user', content: 'A sample question' },
+      { role: 'assistant', stage3: { model: 'test/model', response: 'A considered answer' }, loading: { quality: true } },
+    ] },
+  });
+
+  assert.match(html, /A considered answer/);
+  assert.match(html, /Evaluating answer quality/);
+  assert.doesNotMatch(html, /Consulting the council/);
 });
 
 test('sidebar supports keyboard navigation, active conversation and all theme choices', () => {
@@ -88,12 +114,43 @@ test('completed council answer hides stale stage loading indicators', () => {
 });
 
 test('settings has a named dialog, labelled secret fields and accurate storage description', () => {
-  const html = render('Settings', { isOpen: true });
+  const html = render('Settings', {
+    isOpen: true,
+    initialConfig: {
+      keys: { groq: 'test-key', gemini: 'test-key', cerebras: 'test-key', openrouter: 'test-key' },
+    },
+  });
   assert.match(html, /<dialog[^>]*aria-labelledby="settings-title"/);
   assert.match(html, /aria-label="Close settings"/);
   assert.equal((html.match(/type="password"/g) || []).length, 4);
   assert.match(html, /saved to your account/);
   assert.doesNotMatch(html, /never sent to our servers/);
+  assert.match(html, /Changes save automatically/);
+  assert.match(html, />Done</);
+  assert.doesNotMatch(html, /Save changes/);
+});
+
+test('settings offers secure workspace defaults without rendering key fields or markers', () => {
+  const providers = ['groq', 'gemini', 'cerebras', 'openrouter'];
+  const html = render('Settings', {
+    isOpen: true,
+    initialConfig: {
+      keys: Object.fromEntries(providers.map(provider => [provider, '__workspace_default__'])),
+      workspace_defaults: Object.fromEntries(providers.map(provider => [provider, true])),
+    },
+  });
+
+  assert.equal((html.match(/role="radio" aria-checked="true"/g) || []).length, 4);
+  assert.equal((html.match(/role="radio" aria-checked="false"/g) || []).length, 4);
+  assert.equal((html.match(/type="password"/g) || []).length, 0);
+  assert.equal((html.match(/The secret key stays on the server/g) || []).length, 4);
+  assert.doesNotMatch(html, /__workspace_default__/);
+});
+
+test('model catalog uses the current Gemini default', async () => {
+  const source = await readFile(new URL('../src/councilConfig.js', import.meta.url), 'utf8');
+  assert.match(source, /id: 'gemini-3\.5-flash-lite'/);
+  assert.doesNotMatch(source, /id: 'gemini-2\.5-flash',/);
 });
 
 test('sign-in has labelled email and password inputs plus theme controls', () => {

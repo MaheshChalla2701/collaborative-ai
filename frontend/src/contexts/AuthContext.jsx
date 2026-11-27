@@ -32,7 +32,7 @@ export function AuthProvider({ children }) {
       setUserSettings(settings);
     } catch (err) {
       console.warn('Could not load user settings:', err);
-      setUserSettings(prev => prev || { keys: {}, council_models: [], master_model: null });
+      setUserSettings(prev => prev || { keys: {}, workspace_defaults: {}, council_models: [], master_model: null });
     }
   }, []);
 

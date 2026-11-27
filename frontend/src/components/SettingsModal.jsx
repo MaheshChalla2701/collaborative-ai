@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { PROVIDERS, MODEL_LOOKUP, VALID_MODEL_IDS, DEFAULT_CONFIG } from '../councilConfig';
 import Icon from './Icon';
 import ThemeControl from './ThemeControl';
@@ -10,6 +10,19 @@ export default function SettingsModal({ isOpen, onClose, onSave, initialConfig }
   const dialogRef = useRef(null);
   const [activeTab, setActiveTab] = useState('keys');
   const [keys, setKeys] = useState(() => ({ ...DEFAULT_CONFIG.keys, ...initialConfig?.keys }));
+  const [personalKeys, setPersonalKeys] = useState(() => Object.fromEntries(
+    PROVIDERS.map(provider => {
+      const value = initialConfig?.keys?.[provider.key] || '';
+      return [provider.key, value === WORKSPACE_DEFAULT_MARKER ? '' : value];
+    })
+  ));
+  const [keyModes, setKeyModes] = useState(() => Object.fromEntries(
+    PROVIDERS.map(provider => {
+      const value = initialConfig?.keys?.[provider.key] || '';
+      const hasWorkspaceDefault = Boolean(initialConfig?.workspace_defaults?.[provider.key]);
+      return [provider.key, hasWorkspaceDefault && (!value || value === WORKSPACE_DEFAULT_MARKER) ? 'workspace' : 'personal'];
+    })
+  ));
   const [showKeys, setShowKeys] = useState({});
   const [selectedModels, setSelectedModels] = useState(() => {
     const models = (initialConfig?.council_models || []).filter(m => VALID_MODEL_IDS.has(m.id));
@@ -19,7 +32,8 @@ export default function SettingsModal({ isOpen, onClose, onSave, initialConfig }
     const master = initialConfig?.master_model;
     return master && VALID_MODEL_IDS.has(master.id) ? master : DEFAULT_CONFIG.master_model;
   });
-  const [saving, setSaving] = useState(false);
+  const [saveStatus, setSaveStatus] = useState('idle');
+  const [closing, setClosing] = useState(false);
   const [saveError, setSaveError] = useState('');
 
   useEffect(() => {
@@ -28,7 +42,18 @@ export default function SettingsModal({ isOpen, onClose, onSave, initialConfig }
     return () => dialog.close();
   }, [isOpen]);
 
-  const handleKeyChange = (provider, value) => setKeys(prev => ({ ...prev, [provider]: value }));
+  const handleKeyChange = (provider, value) => {
+    setPersonalKeys(prev => ({ ...prev, [provider]: value }));
+    setKeys(prev => ({ ...prev, [provider]: value }));
+  };
+  const handleKeyModeChange = (provider, mode) => {
+    setKeyModes(prev => ({ ...prev, [provider]: mode }));
+    setShowKeys(prev => ({ ...prev, [provider]: false }));
+    setKeys(prev => ({
+      ...prev,
+      [provider]: mode === 'workspace' ? WORKSPACE_DEFAULT_MARKER : personalKeys[provider] || '',
+    }));
+  };
   const toggleShowKey = (provider) => setShowKeys(prev => ({ ...prev, [provider]: !prev[provider] }));
 
   const handleModelToggle = (provider, modelId) => {
@@ -41,23 +66,68 @@ export default function SettingsModal({ isOpen, onClose, onSave, initialConfig }
     }
   };
 
-  const handleSave = async () => {
-    setSaving(true);
+  const canSave = selectedModels.length > 0
+    && masterModel
+    && selectedModels.every(model => Boolean(keys[model.provider]?.trim()));
+
+  const settingsPayload = useMemo(() => ({
+    keys,
+    workspace_defaults: initialConfig?.workspace_defaults || {},
+    council_models: selectedModels,
+    master_model: masterModel,
+  }), [keys, initialConfig?.workspace_defaults, selectedModels, masterModel]);
+  const serializedPayload = useMemo(() => JSON.stringify(settingsPayload), [settingsPayload]);
+  const lastSavedPayloadRef = useRef(serializedPayload);
+  const saveRevisionRef = useRef(0);
+
+  const persistSettings = useCallback(async (payload, serialized) => {
+    const revision = ++saveRevisionRef.current;
+    setSaveStatus('saving');
     setSaveError('');
     try {
-      await onSave({ keys, council_models: selectedModels, master_model: masterModel });
-      onClose();
+      await onSave(payload);
+      if (revision === saveRevisionRef.current) {
+        lastSavedPayloadRef.current = serialized;
+        setSaveStatus('saved');
+      }
+      return true;
     } catch {
-      setSaveError('Could not save your settings. Please try again.');
-    } finally {
-      setSaving(false);
+      if (revision === saveRevisionRef.current) {
+        setSaveStatus('error');
+        setSaveError('Could not save your settings. Please try again.');
+      }
+      return false;
     }
-  };
+  }, [onSave]);
 
-  const canSave = selectedModels.length > 0 && masterModel;
+  useEffect(() => {
+    if (!canSave || serializedPayload === lastSavedPayloadRef.current) return undefined;
+
+    const timer = window.setTimeout(() => {
+      void persistSettings(settingsPayload, serializedPayload);
+    }, 700);
+    return () => window.clearTimeout(timer);
+  }, [canSave, persistSettings, serializedPayload, settingsPayload]);
+
+  const handleClose = useCallback(async () => {
+    if (closing) return;
+    if (serializedPayload === lastSavedPayloadRef.current) {
+      onClose();
+      return;
+    }
+    if (!canSave) {
+      setSaveError('Select council models, a master model, and required API keys before closing.');
+      return;
+    }
+
+    setClosing(true);
+    const saved = await persistSettings(settingsPayload, serializedPayload);
+    setClosing(false);
+    if (saved) onClose();
+  }, [canSave, closing, onClose, persistSettings, serializedPayload, settingsPayload]);
 
   return (
-    <dialog ref={dialogRef} className="sm-modal" aria-labelledby="settings-title" onCancel={event => { event.preventDefault(); if (!saving) onClose(); }} onClick={event => { if (event.target === event.currentTarget && !saving) onClose(); }}>
+    <dialog ref={dialogRef} className="sm-modal" aria-labelledby="settings-title" onCancel={event => { event.preventDefault(); void handleClose(); }} onClick={event => { if (event.target === event.currentTarget) void handleClose(); }}>
       <div className="sm-shell">
 
         {/* Header */}
@@ -69,7 +139,7 @@ export default function SettingsModal({ isOpen, onClose, onSave, initialConfig }
               <p className="sm-subtitle">Set up your AI council</p>
             </div>
           </div>
-          <button className="sm-close icon-button" aria-label="Close settings" disabled={saving} onClick={onClose}><Icon name="close" /></button>
+          <button className="sm-close icon-button" aria-label="Close settings" disabled={closing} onClick={() => void handleClose()}><Icon name="close" /></button>
         </div>
 
         {/* Tab Navigation */}
@@ -93,26 +163,60 @@ export default function SettingsModal({ isOpen, onClose, onSave, initialConfig }
           {/* Tab: API Keys */}
           {activeTab === 'keys' && (
             <div className="sm-panel">
-              <p className="sm-panel-desc">Enter API keys for each provider you want to use. Keys are saved to your account and sent to the backend to run your council.</p>
+              <p className="sm-panel-desc">Use secure workspace defaults or connect your own provider keys. Workspace keys stay on the backend and can never be viewed or copied here; personal keys are saved to your account.</p>
               <div className="sm-providers-list">
-                {PROVIDERS.map(provider => (
-                  <div key={provider.key} className={`sm-provider-card ${keys[provider.key] ? 'has-key' : ''}`}>
+                {PROVIDERS.map(provider => {
+                  const workspaceAvailable = Boolean(initialConfig?.workspace_defaults?.[provider.key]);
+                  const usesWorkspace = workspaceAvailable && keyModes[provider.key] === 'workspace';
+                  const hasKey = usesWorkspace || Boolean(keys[provider.key]?.trim());
+                  return (
+                    <div key={provider.key} className={`sm-provider-card ${hasKey ? 'has-key' : ''}`}>
                     <div className="sm-provider-card-header">
                       <span className="sm-provider-icon">{provider.label.charAt(0)}</span>
                       <div className="sm-provider-info">
                         <span className="sm-provider-name">{provider.label}</span>
                         <span className="sm-provider-desc">{provider.description}</span>
                       </div>
-                      {keys[provider.key] && <span className="sm-connected-badge">{keys[provider.key] === WORKSPACE_DEFAULT_MARKER ? 'Workspace default' : 'Key added'}</span>}
+                      {hasKey && <span className="sm-connected-badge">{usesWorkspace ? 'Workspace default' : 'Personal key'}</span>}
                     </div>
-                    <div className="sm-key-input-row">
+                    {workspaceAvailable && (
+                      <div className="sm-key-mode" role="radiogroup" aria-label={`${provider.label} key source`}>
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={usesWorkspace}
+                          className={usesWorkspace ? 'active' : ''}
+                          onClick={() => handleKeyModeChange(provider.key, 'workspace')}
+                        >
+                          <strong>Workspace default</strong>
+                          <span>Managed securely</span>
+                        </button>
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={!usesWorkspace}
+                          className={!usesWorkspace ? 'active' : ''}
+                          onClick={() => handleKeyModeChange(provider.key, 'personal')}
+                        >
+                          <strong>My API key</strong>
+                          <span>Use a personal key</span>
+                        </button>
+                      </div>
+                    )}
+                    {usesWorkspace ? (
+                      <div className="sm-workspace-key-note">
+                        <Icon name="layers" size={16} />
+                        <span><strong>Ready to use</strong>The secret key stays on the server and is never sent to your browser.</span>
+                      </div>
+                    ) : (
+                      <div className="sm-key-input-row">
                       <div className="sm-key-input-wrap">
                         <input
                           aria-label={`${provider.label} API key`}
                           autoComplete="off"
                           spellCheck={false}
                           type={showKeys[provider.key] ? 'text' : 'password'}
-                          value={keys[provider.key]}
+                          value={personalKeys[provider.key]}
                           onChange={e => handleKeyChange(provider.key, e.target.value)}
                           placeholder={provider.placeholder}
                           className="sm-key-input"
@@ -143,9 +247,11 @@ export default function SettingsModal({ isOpen, onClose, onSave, initialConfig }
                       <a href={provider.docsUrl} target="_blank" rel="noopener noreferrer" className="sm-get-key-link">
                         Get key ↗
                       </a>
+                      </div>
+                    )}
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}
@@ -248,14 +354,19 @@ export default function SettingsModal({ isOpen, onClose, onSave, initialConfig }
         <div className="sm-footer">
           <div className="sm-footer-status">
             {canSave
-              ? <span className="sm-status-ok">✓ {selectedModels.length} council models · Master: {MODEL_LOOKUP[masterModel?.id]?.name}</span>
-              : <span className="sm-status-warn">Select council models and a master model to save</span>
+              ? <span className="sm-status-ok">
+                  {saveStatus === 'saving' || closing
+                    ? 'Saving automatically...'
+                    : saveStatus === 'saved'
+                        ? 'Saved automatically'
+                        : `Changes save automatically · ${selectedModels.length} council models · Master: ${MODEL_LOOKUP[masterModel?.id]?.name}`}
+                </span>
+              : <span className="sm-status-warn">Add required API keys, select council models, and choose a master model</span>
             }
           </div>
           <div className="sm-footer-actions">
-            <button className="sm-cancel-btn" disabled={saving} onClick={onClose}>Cancel</button>
-            <button className="sm-save-btn" onClick={handleSave} disabled={!canSave || saving}>
-              {saving ? 'Saving...' : 'Save changes'}
+            <button className="sm-save-btn" disabled={closing} onClick={() => void handleClose()}>
+              {closing ? 'Saving...' : 'Done'}
             </button>
           </div>
         </div>

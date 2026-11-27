@@ -3,6 +3,7 @@
 from typing import List, Dict, Any, Tuple, Optional
 from .providers import query_models_parallel, query_model
 from .firestore_memory import get_memory_prompt
+from .answer_quality import evaluate_answer_quality
 
 
 async def stage1_collect_responses(
@@ -380,6 +381,21 @@ async def run_full_council(
     stage3_result = await stage3_synthesize_final(
         user_query, stage1_results, stage2_results, conversation_history, uid=uid, config=config
     )
+    try:
+        quality = await evaluate_answer_quality(
+            user_query,
+            stage3_result.get("response", ""),
+            stage3_result.get("model", ""),
+            stage1_results,
+            stage2_results,
+            label_to_model,
+            config,
+        )
+    except Exception as error:
+        print(f"[Answer Quality] Evaluation failed: {type(error).__name__}")
+        quality = None
+    if quality:
+        stage3_result["quality"] = quality
 
     metadata = {
         "label_to_model": label_to_model,

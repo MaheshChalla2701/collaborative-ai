@@ -3,7 +3,7 @@
 from fastapi import FastAPI, HTTPException, Header, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import List, Dict, Any, Optional
 import uuid
 import json
@@ -27,7 +27,9 @@ from .council import (
     stage3_synthesize_final,
     calculate_aggregate_rankings,
 )
+from .answer_quality import evaluate_answer_quality
 from .default_keys import effective_keys_for_user
+from .prompt_enhancement import enhance_prompt
 
 app = FastAPI(title="Collaborative AI API")
 
@@ -77,6 +79,10 @@ class SendMessageRequest(BaseModel):
     content: str
     config: SendMessageConfig
 
+class EnhancePromptRequest(BaseModel):
+    content: str = Field(min_length=1, max_length=12000)
+    config: SendMessageConfig
+
 class SaveSettingsRequest(BaseModel):
     keys: Dict[str, str]
     council_models: List[Dict[str, str]]
@@ -117,6 +123,26 @@ def resolve_request_config(request_config: SendMessageConfig, identity: Dict[str
         saved.get("keys"),
     )
     return request_config
+
+
+@app.post("/api/prompts/enhance")
+async def enhance_user_prompt(
+    request: EnhancePromptRequest,
+    identity: Dict[str, Optional[str]] = Depends(get_user_identity),
+):
+    """Improve a draft prompt without sending or storing it as a message."""
+    content = request.content.strip()
+    if not content:
+        raise HTTPException(status_code=422, detail="Enter a prompt to enhance")
+
+    request.config = resolve_request_config(request.config, identity)
+    enhanced = await enhance_prompt(content, request.config)
+    if not enhanced:
+        raise HTTPException(
+            status_code=502,
+            detail="Prompt enhancement is unavailable. Check your model configuration and try again.",
+        )
+    return {"enhanced_prompt": enhanced}
 
 
 # ── Memory ────────────────────────────────────────────────────────────────────
@@ -236,6 +262,29 @@ async def send_message_stream(
                 yield heartbeat
             stage3_result = stage3_task.result()
             yield f"data: {json.dumps({'type': 'stage3_complete', 'data': stage3_result})}\n\n"
+
+            # Answer quality evaluation
+            yield f"data: {json.dumps({'type': 'quality_start'})}\n\n"
+            quality_task = asyncio.create_task(evaluate_answer_quality(
+                request.content,
+                stage3_result.get("response", ""),
+                stage3_result.get("model", ""),
+                stage1_results,
+                stage2_results,
+                label_to_model,
+                request.config,
+            ))
+            running_tasks.append(quality_task)
+            async for heartbeat in keep_stream_alive(quality_task):
+                yield heartbeat
+            try:
+                quality = quality_task.result()
+            except Exception as error:
+                print(f"[Answer Quality] Evaluation failed: {type(error).__name__}")
+                quality = None
+            if quality:
+                stage3_result["quality"] = quality
+            yield f"data: {json.dumps({'type': 'quality_complete', 'data': quality})}\n\n"
 
             # Save complete assistant message
             storage.add_assistant_message(uid, conversation_id, stage1_results, stage2_results, stage3_result)

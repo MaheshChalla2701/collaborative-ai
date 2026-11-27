@@ -63,7 +63,7 @@ export const api = {
         headers: { Authorization: `Bearer ${token}` },
       }, 2500);
 
-      if (!response.ok) return cached || { keys: {}, council_models: [], master_model: null };
+      if (!response.ok) return cached || { keys: {}, workspace_defaults: {}, council_models: [], master_model: null };
       const data = await response.json();
       try {
         localStorage.setItem('collaborative_ai_user_settings', JSON.stringify(data));
@@ -71,7 +71,7 @@ export const api = {
       return data;
     } catch (err) {
       console.warn('Backend settings unavailable, using local cache:', err.message);
-      return cached || { keys: {}, council_models: [], master_model: null };
+      return cached || { keys: {}, workspace_defaults: {}, council_models: [], master_model: null };
     }
   },
 
@@ -137,6 +137,29 @@ export const api = {
   },
 
   // ── Streaming message ──────────────────────────────────────────────────────
+
+  async enhancePrompt(content, config) {
+    const response = await fetchWithTimeout(`${API_BASE}/api/prompts/enhance`, {
+      method: 'POST',
+      headers: await authHeaders(),
+      body: JSON.stringify({ content, config }),
+    }, 90000);
+
+    if (!response.ok) {
+      let message = 'Could not enhance the prompt. Please try again.';
+      try {
+        const errorBody = await response.json();
+        if (errorBody?.detail) message = errorBody.detail;
+      } catch {
+        // Some upstream failures do not include a JSON response body.
+      }
+      throw new Error(message);
+    }
+
+    const data = await response.json();
+    if (!data?.enhanced_prompt?.trim()) throw new Error('The model returned an empty enhanced prompt.');
+    return data.enhanced_prompt.trim();
+  },
 
   async sendMessageStream(conversationId, content, config, onEvent) {
     const isHttps = typeof window !== 'undefined' && window.location.protocol === 'https:';

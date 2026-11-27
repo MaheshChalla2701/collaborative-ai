@@ -20,7 +20,6 @@ export const PROVIDERS = [
     icon: '✨',
     docsUrl: 'https://aistudio.google.com/app/apikey',
     models: [
-      { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash', tier: 'Free', context: '1M' },
       { id: 'gemini-2.5-flash-lite', name: 'Gemini 2.5 Flash-Lite', tier: 'Free', context: '1M' },
       { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash-Lite', tier: 'Free', context: '1M' },
     ]
@@ -33,8 +32,8 @@ export const PROVIDERS = [
     icon: '🧠',
     docsUrl: 'https://cloud.cerebras.ai/',
     models: [
-      { id: 'gpt-oss-120b', name: 'GPT-OSS 120B', tier: 'Paid/Quota', context: '32K' },
-      { id: 'qwen-3.8-27b', name: 'Qwen 3.8 27B', tier: 'Paid/Quota', context: '32K' },
+      { id: 'gpt-oss-120b', name: 'GPT-OSS 120B', tier: 'Paid/Quota', context: '131K' },
+      { id: 'qwen-3.8-27b', name: 'Qwen 3.8 27B', tier: 'Paid/Quota', context: '128K' },
     ]
   },
   {
@@ -72,12 +71,12 @@ const DEFAULT_KEYS = {
 // Default council: verified free models that respond reliably
 const DEFAULT_COUNCIL_MODELS = [
   { id: 'openai/gpt-oss-20b',                   provider: 'groq' },
-  { id: 'gemini-2.5-flash',                     provider: 'gemini' },
+  { id: 'gemini-3.5-flash-lite',                provider: 'gemini' },
   { id: 'nvidia/nemotron-3-ultra-550b-a55b:free', provider: 'openrouter' },
 ];
 
-// Default master: Gemini 2.5 Flash (fast synthesis, 1M context, high reasoning)
-const DEFAULT_MASTER_MODEL = { id: 'gemini-2.5-flash', provider: 'gemini' };
+// Default master: a current, stable Gemini model with a 1M context window.
+const DEFAULT_MASTER_MODEL = { id: 'gemini-3.5-flash-lite', provider: 'gemini' };
 
 export const DEFAULT_CONFIG = {
   keys: DEFAULT_KEYS,

@@ -6,7 +6,7 @@ Data is lost on server restart — for local testing only.
 from datetime import datetime
 from typing import Dict, Any, List, Optional
 import uuid
-from .default_keys import present_keys_for_user
+from .default_keys import present_keys_for_user, workspace_defaults_for_user
 
 # Structure: { uid: { conv_id: { ...meta, messages: [...] } } }
 _conversations: Dict[str, Dict[str, Dict]] = {}
@@ -104,7 +104,11 @@ def get_user_settings(uid: str, email: Optional[str] = None) -> Dict[str, Any]:
         "council_models": [],
         "master_model": None,
     })
-    return {**saved, "keys": present_keys_for_user(uid, email, saved.get("keys"))}
+    return {
+        **saved,
+        "keys": present_keys_for_user(uid, email, saved.get("keys")),
+        "workspace_defaults": workspace_defaults_for_user(uid, email),
+    }
 
 
 def save_user_settings(uid: str, settings: Dict[str, Any]) -> None:

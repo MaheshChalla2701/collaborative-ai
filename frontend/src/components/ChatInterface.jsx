@@ -13,10 +13,20 @@ const SUGGESTIONS = [
   { icon: 'layers', label: 'Weigh the trade-offs', text: 'Pros and cons of microservices' },
 ];
 
-export default function ChatInterface({ conversation, onSendMessage, isLoading, onOpenSidebar, isSidebarOpen, modelCount = 0 }) {
+export default function ChatInterface({ conversation, onSendMessage, onEnhancePrompt, isLoading, onOpenSidebar, isSidebarOpen, modelCount = 0 }) {
   const [input, setInput] = useState('');
+  const [isEnhancing, setIsEnhancing] = useState(false);
+  const [originalInput, setOriginalInput] = useState(null);
+  const [enhanceError, setEnhanceError] = useState('');
   const messagesEndRef = useRef(null);
   const textareaRef = useRef(null);
+
+  const resizeTextarea = () => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    textarea.style.height = 'auto';
+    textarea.style.height = Math.min(textarea.scrollHeight, 160) + 'px';
+  };
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
@@ -28,9 +38,11 @@ export default function ChatInterface({ conversation, onSendMessage, isLoading, 
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (input.trim() && !isLoading) {
+    if (input.trim() && !isLoading && !isEnhancing) {
       onSendMessage(input.trim());
       setInput('');
+      setOriginalInput(null);
+      setEnhanceError('');
       if (textareaRef.current) {
         textareaRef.current.style.height = 'auto';
       }
@@ -46,22 +58,52 @@ export default function ChatInterface({ conversation, onSendMessage, isLoading, 
 
   const handleInput = (e) => {
     setInput(e.target.value);
-    const ta = textareaRef.current;
-    if (ta) {
-      ta.style.height = 'auto';
-      ta.style.height = Math.min(ta.scrollHeight, 160) + 'px';
+    setEnhanceError('');
+    resizeTextarea();
+  };
+
+  const handleEnhance = async () => {
+    const draft = input.trim();
+    if (!draft || isLoading || isEnhancing || !onEnhancePrompt) return;
+
+    setIsEnhancing(true);
+    setEnhanceError('');
+    try {
+      const enhanced = await onEnhancePrompt(draft);
+      setOriginalInput(previous => previous ?? input);
+      setInput(enhanced);
+      requestAnimationFrame(() => {
+        resizeTextarea();
+        textareaRef.current?.focus();
+      });
+    } catch (error) {
+      setEnhanceError(error.message || 'Could not enhance the prompt. Please try again.');
+    } finally {
+      setIsEnhancing(false);
     }
   };
 
+  const handleRestoreOriginal = () => {
+    if (originalInput === null) return;
+    setInput(originalInput);
+    setOriginalInput(null);
+    setEnhanceError('');
+    requestAnimationFrame(() => {
+      resizeTextarea();
+      textareaRef.current?.focus();
+    });
+  };
+
   const handleSuggestion = (text) => {
-    if (!isLoading) onSendMessage(text);
+    if (!isLoading && !isEnhancing) onSendMessage(text);
   };
 
   const hasActiveStageLoading = conversation?.messages?.some((msg) => (
     msg.role === 'assistant' && (
       (msg.loading?.stage1 && !msg.stage1 && !msg.stage2 && !msg.stage3) ||
       (msg.loading?.stage2 && !msg.stage2 && !msg.stage3) ||
-      (msg.loading?.stage3 && !msg.stage3)
+      (msg.loading?.stage3 && !msg.stage3) ||
+      (msg.loading?.quality && msg.stage3 && !msg.stage3.quality)
     )
   )) ?? false;
 
@@ -83,7 +125,7 @@ export default function ChatInterface({ conversation, onSendMessage, isLoading, 
               <div className="council-process" aria-label="How your council works"><span><b>01</b> Explore</span><i /><span><b>02</b> Review</span><i /><span><b>03</b> Synthesize</span></div>
               <div className="empty-suggestions">
                 {SUGGESTIONS.map(s => (
-                  <button key={s.text} className="suggestion-chip" disabled={isLoading} onClick={() => handleSuggestion(s.text)}>
+                  <button key={s.text} className="suggestion-chip" disabled={isLoading || isEnhancing} onClick={() => handleSuggestion(s.text)}>
                     <Icon name={s.icon} size={18} /><span><strong>{s.label}</strong><span>{s.text}</span></span><Icon name="chevron" size={14} />
                   </button>
                 ))}
@@ -146,7 +188,7 @@ export default function ChatInterface({ conversation, onSendMessage, isLoading, 
                         </span>
                       </div>
                     )}
-                    {msg.stage3 && <Stage3 finalResponse={msg.stage3} />}
+                    {msg.stage3 && <Stage3 finalResponse={msg.stage3} isQualityLoading={msg.loading?.quality} />}
                     {msg.error && <p className="chat-error" role="alert">{msg.error}</p>}
                   </div>
                 )}
@@ -170,21 +212,39 @@ export default function ChatInterface({ conversation, onSendMessage, isLoading, 
 
       <div className="input-area">
         <form className="input-form" onSubmit={handleSubmit}>
-          <textarea
-            ref={textareaRef}
-            className="message-input"
-            placeholder="Ask your council anything..."
-            aria-label="Message your council"
-            value={input}
-            onChange={handleInput}
-            onKeyDown={handleKeyDown}
-            disabled={isLoading}
-            rows={1}
-          />
-          <button type="submit" className="send-button" aria-label="Send message" disabled={!input.trim() || isLoading}>
+          <div className={`message-input-wrap ${isEnhancing ? 'is-enhancing' : ''}`}>
+            <textarea
+              ref={textareaRef}
+              className="message-input"
+              placeholder="Ask your council anything..."
+              aria-label="Message your council"
+              value={input}
+              onChange={handleInput}
+              onKeyDown={handleKeyDown}
+              disabled={isLoading || isEnhancing}
+              maxLength={12000}
+              rows={1}
+            />
+          </div>
+          <button
+            type="button"
+            className="enhance-button"
+            aria-label="Enhance prompt"
+            onClick={handleEnhance}
+            disabled={!input.trim() || isLoading || isEnhancing || !onEnhancePrompt}
+          >
+            {isEnhancing ? <span className="enhance-spinner" aria-hidden="true" /> : <Icon name="spark" size={16} />}
+            <span className="enhance-button-label">{isEnhancing ? 'Enhancing' : 'Enhance'}</span>
+          </button>
+          <button type="submit" className="send-button" aria-label="Send message" disabled={!input.trim() || isLoading || isEnhancing}>
             <Icon name="arrow" size={19} />
           </button>
         </form>
+        <div className="input-feedback">
+          {enhanceError ? <p className="enhance-error" role="alert">{enhanceError}</p> : originalInput !== null ? (
+            <p className="enhance-success" role="status">Prompt enhanced. Review it before sending. <button type="button" onClick={handleRestoreOriginal}>Restore original</button></p>
+          ) : null}
+        </div>
         <p className="input-hint"><span>Different perspectives. One thoughtful answer.</span><span><kbd>Enter</kbd> to send &middot; <kbd>Shift + Enter</kbd> for a new line</span></p>
       </div>
     </main>

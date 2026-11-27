@@ -1,7 +1,7 @@
-"""Server-managed provider defaults for explicitly approved users.
+"""Server-managed provider defaults for authenticated users.
 
 Provider secrets stay in the backend environment. The frontend only receives
-a non-secret marker so approved users can see that a workspace key is
+a non-secret marker so users can see that a workspace key is
 available without exposing the key in the browser bundle.
 """
 
@@ -37,18 +37,32 @@ def _allowed_users() -> set[str]:
 
 
 def user_has_workspace_defaults(uid: str, email: Optional[str] = None) -> bool:
-    """Return whether a user is listed for shared workspace defaults."""
-    if uid == "local-dev-user" and any(_configured_defaults().values()):
-        return True
+    """Return whether an authenticated user may use shared workspace defaults.
+
+    Defaults are available to all authenticated users when no allowlist is
+    configured. Deployments can still restrict access by listing emails or
+    UIDs in DEFAULT_API_KEY_USERS.
+    """
+    if not uid or not any(_configured_defaults().values()):
+        return False
     allowed = _allowed_users()
     if not allowed:
-        return False
+        return True
     if "*" in allowed:
         return True
     identities = {uid.casefold()}
     if email:
         identities.add(email.casefold())
     return bool(identities & allowed)
+
+
+def workspace_defaults_for_user(uid: str, email: Optional[str] = None) -> Dict[str, bool]:
+    """Return provider availability without returning any provider secret."""
+    can_use_defaults = user_has_workspace_defaults(uid, email)
+    return {
+        provider: bool(can_use_defaults and secret)
+        for provider, secret in _configured_defaults().items()
+    }
 
 
 def present_keys_for_user(

@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import Sidebar from './components/Sidebar';
 import ChatInterface from './components/ChatInterface';
 import SettingsModal from './components/SettingsModal';
-import { DEFAULT_CONFIG } from './councilConfig';
+import { DEFAULT_CONFIG, VALID_MODEL_IDS } from './councilConfig';
 import AuthPage from './components/AuthPage';
 import Icon from './components/Icon';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
@@ -23,13 +23,24 @@ function AppInner() {
   const closeSidebar = useCallback(() => setIsSidebarOpen(false), []);
   const skipNextLoadRef = useRef(false);
 
-  const savedCouncilConfig = userSettings?.council_models?.length > 0 && userSettings?.master_model
-    ? userSettings
-    : {};
+  const savedCouncilModels = (userSettings?.council_models || [])
+    .filter(model => VALID_MODEL_IDS.has(model.id));
+  const configuredCouncilModels = savedCouncilModels.length > 0
+    ? savedCouncilModels
+    : DEFAULT_CONFIG.council_models;
+  const configuredMasterModel = userSettings?.master_model
+    && VALID_MODEL_IDS.has(userSettings.master_model.id)
+    && configuredCouncilModels.some(model => model.id === userSettings.master_model.id)
+      ? userSettings.master_model
+      : configuredCouncilModels.some(model => model.id === DEFAULT_CONFIG.master_model.id)
+        ? DEFAULT_CONFIG.master_model
+        : configuredCouncilModels[0];
   const appConfig = {
     ...DEFAULT_CONFIG,
-    ...savedCouncilConfig,
+    council_models: configuredCouncilModels,
+    master_model: configuredMasterModel,
     keys: { ...DEFAULT_CONFIG.keys, ...(userSettings?.keys || {}) },
+    workspace_defaults: userSettings?.workspace_defaults || {},
   };
 
   const loadConversations = useCallback(async () => {
@@ -87,14 +98,14 @@ function AppInner() {
     } catch (e) { console.error('Failed to delete conversation:', e); }
   };
 
-  const handleSaveSettings = async (config) => {
+  const handleSaveSettings = useCallback(async (config) => {
     try {
       await api.saveUserSettings(config);
       await refreshSettings();
     } catch (e) {
       console.warn('Failed to save settings to cloud, saved locally:', e);
     }
-  };
+  }, [refreshSettings]);
 
   const handleSendMessage = async (content) => {
     if (!hasValidConfig) return;
@@ -115,7 +126,7 @@ function AppInner() {
 
       const assistantMessage = {
         role: 'assistant', stage1: null, stage2: null, stage3: null, metadata: null,
-        loading: { stage1: false, stage2: false, stage3: false },
+        loading: { stage1: false, stage2: false, stage3: false, quality: false },
       };
       setCurrentConversation(prev => ({ ...prev, messages: [...prev.messages, assistantMessage] }));
 
@@ -132,12 +143,18 @@ function AppInner() {
           case 'stage2_start':    update(m => ({ ...m, loading: { ...m.loading, stage2: true } })); break;
           case 'stage2_complete': update(m => ({ ...m, stage2: event.data, metadata: event.metadata, loading: { ...m.loading, stage1: false, stage2: false } })); break;
           case 'stage3_start':    update(m => ({ ...m, loading: { ...m.loading, stage1: false, stage2: false, stage3: true } })); break;
-          case 'stage3_complete': update(m => ({ ...m, stage3: event.data, loading: { stage1: false, stage2: false, stage3: false } })); break;
+          case 'stage3_complete': update(m => ({ ...m, stage3: event.data, loading: { stage1: false, stage2: false, stage3: false, quality: false } })); break;
+          case 'quality_start':   update(m => ({ ...m, loading: { ...m.loading, quality: true } })); break;
+          case 'quality_complete': update(m => ({
+            ...m,
+            stage3: event.data ? { ...m.stage3, quality: event.data } : m.stage3,
+            loading: { ...m.loading, quality: false },
+          })); break;
           case 'title_complete':  loadConversations(); break;
           case 'complete':        loadConversations(); setIsLoading(false); break;
           case 'error':
             console.error('Stream error:', event.message);
-            update(m => ({ ...m, error: event.message, loading: { stage1: false, stage2: false, stage3: false } }));
+            update(m => ({ ...m, error: event.message, loading: { stage1: false, stage2: false, stage3: false, quality: false } }));
             setIsLoading(false);
             break;
           default: break;
@@ -152,7 +169,7 @@ function AppInner() {
           messages[messages.length - 1] = {
             ...assistant,
             error: error.message || 'The council stream ended unexpectedly. Please try again.',
-            loading: { stage1: false, stage2: false, stage3: false },
+            loading: { stage1: false, stage2: false, stage3: false, quality: false },
           };
         }
         return { ...prev, messages };
@@ -160,6 +177,8 @@ function AppInner() {
       setIsLoading(false);
     }
   };
+
+  const handleEnhancePrompt = (content) => api.enhancePrompt(content, appConfig);
 
   return (
     <div className="app">
@@ -182,6 +201,7 @@ function AppInner() {
         modelCount={appConfig.council_models.length}
         conversation={currentConversation}
         onSendMessage={handleSendMessage}
+        onEnhancePrompt={handleEnhancePrompt}
         isLoading={isLoading}
       />
       {!hasValidConfig && (

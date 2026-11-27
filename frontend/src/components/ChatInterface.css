@@ -345,10 +345,20 @@
   box-shadow: 0 0 0 3px var(--accent-glow);
 }
 
-.message-input {
+.message-input-wrap {
   flex: 1;
   width: 100%;
   min-width: 0;
+  position: relative;
+  overflow: hidden;
+  border-radius: 7px;
+}
+
+.message-input {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
   min-height: 36px;
   max-height: 160px;
   padding: 8px 0;
@@ -360,8 +370,43 @@
   line-height: 1.6;
 }
 
+.message-input-wrap.is-enhancing::after {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  inset: 0 auto 0 -55%;
+  width: 48%;
+  pointer-events: none;
+  background: linear-gradient(
+    100deg,
+    transparent 8%,
+    var(--accent-glow) 38%,
+    color-mix(in srgb, var(--accent-primary) 18%, transparent) 50%,
+    var(--accent-glow) 62%,
+    transparent 92%
+  );
+  filter: blur(1px);
+  animation: prompt-shimmer 1.35s ease-in-out infinite;
+}
+
+@keyframes prompt-shimmer {
+  to {
+    transform: translateX(330%);
+  }
+}
+
 .message-input:focus-visible {
   outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .message-input-wrap.is-enhancing::after {
+    inset: 0;
+    width: auto;
+    opacity: .12;
+    transform: none;
+    animation: none;
+  }
 }
 
 .send-button {
@@ -379,6 +424,69 @@
 .send-button:hover:not(:disabled) {
   background: var(--accent-secondary);
   transform: translateY(-1px);
+}
+
+.enhance-button {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex-shrink: 0;
+  padding: 0 11px;
+  border: 1px solid var(--border-default);
+  border-radius: 9px;
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.enhance-button:hover:not(:disabled) {
+  border-color: var(--border-accent);
+  background: var(--accent-glow);
+  color: var(--accent-primary);
+}
+
+.enhance-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--border-muted);
+  border-top-color: var(--accent-primary);
+  border-radius: 50%;
+  animation: spin .8s linear infinite;
+}
+
+.input-feedback {
+  max-width: 800px;
+  min-height: 0;
+  margin: 0 auto;
+}
+
+.enhance-error,
+.enhance-success {
+  margin: 8px 0 0;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.enhance-error {
+  color: var(--error);
+}
+
+.enhance-success {
+  color: var(--success);
+}
+
+.enhance-success button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .input-hint {
@@ -511,6 +619,13 @@
   }
   .input-form {
     padding: 10px 10px 10px 15px;
+  }
+  .enhance-button-label {
+    display: none;
+  }
+  .enhance-button {
+    width: 36px;
+    padding: 0;
   }
   .empty-suggestions {
     gap: 8px;

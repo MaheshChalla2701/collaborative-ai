@@ -98,16 +98,17 @@ FIREBASE_PROJECT_ID="..."
 FIREBASE_PRIVATE_KEY="..."
 FIREBASE_CLIENT_EMAIL="..."
 
-# Optional shared provider defaults. Use Firebase emails or UIDs, comma-separated.
-# These values belong in the backend environment, never in VITE_* variables.
-DEFAULT_API_KEY_USERS="friend@example.com,another-user-uid"
+# Shared provider defaults for authenticated users.
+# Optional: restrict them to Firebase emails or UIDs, comma-separated.
+# Omit DEFAULT_API_KEY_USERS (or set it to "*") to allow every authenticated user.
+DEFAULT_API_KEY_USERS="*"
 DEFAULT_GROQ_KEY="..."
 DEFAULT_GEMINI_KEY="..."
 DEFAULT_CEREBRAS_KEY="..."
 DEFAULT_OPENROUTER_KEY="..."
 ```
 
-Provider keys are normally entered in **Council settings** after sign-in. For approved users, shared defaults can be configured with the backend `DEFAULT_*_KEY` variables and the `DEFAULT_API_KEY_USERS` allowlist. During local development, existing `VITE_DEFAULT_*_KEY` values in `frontend/.env.local` are read by the backend only. The browser receives only a workspace-default marker; the real keys stay on the backend.
+In **Council settings**, users can choose **Workspace default** or **My API key** for each configured provider. Workspace defaults use backend `DEFAULT_*_KEY` variables and are available to all authenticated users unless `DEFAULT_API_KEY_USERS` contains a restricted email/UID list. During local development, existing `VITE_DEFAULT_*_KEY` values in `frontend/.env.local` are read by the backend only. The browser receives provider availability plus a non-secret workspace marker; real workspace keys stay on the backend.
 
 ## Run locally
 
